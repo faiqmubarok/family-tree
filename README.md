@@ -1,11 +1,11 @@
-# Akar — Silsilah Keluarga
+# Satu Keluarga — Silsilah Keluarga
 
 Web internal untuk satu keluarga besar. Next.js, React Flow, PostgreSQL,
 Prisma, Supabase Auth dan Storage, TanStack Query, React Hook Form, Zod dan shadcn/ui.
 
 ## Di laptop ini
 
-Jalankan `npm run dev`, buka [Akar](http://127.0.0.1:3000), lalu masukkan
+Jalankan `npm run dev`, buka [Satu Keluarga](http://127.0.0.1:3000), lalu masukkan
 email yang terdaftar. Jika `SUPABASE_DATABASE_URL` terisi, aplikasi membaca
 dan menulis langsung ke Supabase. PostgreSQL lokal boleh dimatikan.
 
@@ -66,14 +66,18 @@ tanpa Supabase.
 - **HP**: geser di mana saja untuk menjelajahi pohon, termasuk di atas kartu.
   Cubit untuk memperbesar atau memperkecil. Gunakan **Muat seluruh pohon**
   untuk melihat seluruh susunan, atau lipat cabang dan filter generasi.
-- **Cari hubungan**: pilih dua nama. Akar mencari jalur terpendek melalui
+- **Cari hubungan**: pilih dua nama. Aplikasi mencari jalur terpendek melalui
   hubungan yang tercatat. Hubungan kompleks ditampilkan sebagai jalur.
 - **Ekspor**: PNG dan cetak/PDF mengikuti pohon yang ditampilkan. Di HP,
   buka menu nama keluarga. Cadangan JSON admin mencakup seluruh pohon aktif
   dan foto unggahan, tanpa akun atau riwayat. Pemulihan mengganti pohon aktif.
   Cadangan memuat data pribadi; simpan di tempat privat.
-- **Menu akun**: mode gelap, riwayat 100 perubahan terbaru dan kelola akses.
-  Bila dua admin menyimpan revisi berbeda, perubahan yang kedaluwarsa ditolak.
+- **Menu akun → Profil saya → Edit profil saya**: anggota yang sudah masuk
+  bisa memperbarui biodata dan foto profil yang terhubung ke undangannya.
+  Email kontak terlihat oleh keluarga. Untuk mengganti email login, pilih
+  **Ganti email masuk** di menu akun.
+- **Menu akun**: mode gelap, serta riwayat 100 perubahan terbaru dan kelola akses untuk admin.
+  Bila dua orang menyimpan revisi berbeda, perubahan yang kedaluwarsa ditolak.
   Muat ulang sebelum mengulangi perubahan.
 
 ## Login email untuk undangan
@@ -84,6 +88,13 @@ mendukung tautan bawaan `{{ .ConfirmationURL }}` maupun tautan khusus
 `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email`.
 Untuk perubahan email gunakan `type=email_change`.
 Pemilik mengelola undangan lewat **Menu akun → Kelola akses**.
+
+Setelah logo tersedia di `https://satukeluarga.web.id/brand.png`, buka `supabase/email-preview.html` di
+browser. Pilih **Magic Link**, **Invite user**, atau **Change Email Address**.
+Salin subjek dan HTML ke template yang sama di **Supabase → Authentication →
+Email → Templates**, lalu simpan. Tombol **Salin HTML** menyertakan variabel
+Supabase; tombol dalam pratinjau hanya contoh. Resend mengirim melalui SMTP.
+
 Alamat email di profil silsilah saja tidak memberikan akses.
 
 ## Penyimpanan dan verifikasi

@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Pratinjau email · Satu Keluarga</title>
+  <style>
+    @font-face {
+      font-family: "Plus Jakarta Sans";
+      src: url("../node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");
+    }
+    * { box-sizing: border-box }
+    body { margin: 0; font: 15px/1.6 "Plus Jakarta Sans", sans-serif; color: #192825; background: #f6f9f8 }
+    main { display: grid; grid-template-columns: minmax(330px, 36%) 1fr; min-height: 100vh }
+    aside { background: white; padding: clamp(24px, 4vw, 64px); border-right: 1px solid #dee5e3 }
+    section { padding: 24px 0; min-width: 0 }
+    h1 { font-size: 26px; line-height: 1.3; margin: 28px 0 12px; letter-spacing: -.035em }
+    p { color: #5b6967; margin: 8px 0 24px }
+    label, strong { display: block; font-weight: 700; margin: 24px 0 6px }
+    select, button, textarea { font: inherit; color: inherit; background: white; border: 1px solid #d5dfdc; border-radius: 10px; min-height: 46px; padding: 10px 14px; width: 100% }
+    select, button { cursor: pointer }
+    button { font-weight: 650; color: #056348; margin-top: 10px }
+    button:hover { background: #e0f5ed }
+    button.primary { background: #08795e; color: white; border-color: #08795e }
+    button.primary:hover { background: #056348 }
+    a, [role=status] { color: #056348; text-underline-offset: 4px }
+    :focus-visible { outline: 3px solid #08795e; outline-offset: 3px }
+    ::selection { background: #e0f5ed; color: #056348 }
+    [role=status] { display: block; min-height: 38px; padding: 6px 0; font-size: 14px }
+    textarea { height: 130px; font: 13px/1.5 monospace; margin-bottom: 16px }
+    iframe { display: block; margin: auto; width: 100%; border: 0; height: 760px }
+    .sizes { display: flex; gap: 6px; justify-content: center }
+    .sizes button { width: auto; margin: 0; border: 1px solid transparent; background: transparent; color: #5b6967 }
+    .sizes [aria-pressed=true], .sizes button:hover { background: white; border-color: #d5dfdc; color: #056348 }
+    .sizes [aria-pressed=true] { box-shadow: 0 2px 6px #1928250a }
+    @media (max-width: 780px) {
+      main { display: block }
+      aside { padding: 20px; border: none }
+      h1 { margin: 0 0 8px }
+      section { padding: 14px 0 }
+      .sizes { display: none }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <aside>
+      <h1>Email Satu Keluarga</h1>
+      <p>Pilih template, lalu salin subjek dan HTML ke kolom <b>Subject</b> dan <b>Body</b> di Supabase. Simpan setiap template sebelum pindah ke template berikutnya.</p>
+      <label for="kind">Template Supabase</label>
+      <select id="kind">
+        <option value="login">Magic Link · Masuk</option>
+        <option value="invite">Invite user · Undangan</option>
+        <option value="change">Change Email Address · Ganti email</option>
+      </select>
+      <strong>Subjek</strong>
+      <div id="subject"></div>
+      <button id="copy-subject">Salin subjek</button>
+      <button id="copy-body" class="primary">Salin HTML</button>
+      <span role="status" id="feedback"></span>
+      <textarea hidden readonly aria-label="Teks untuk disalin manual"></textarea>
+      <a href="https://supabase.com/dashboard/project/vfyrenxvupgdeceauzly/auth/templates" target="_blank" rel="noopener">Buka template di Supabase</a>
+      <p>Pastikan <a href="https://satukeluarga.web.id/brand.png" target="_blank" rel="noopener">logo di situs</a> sudah tampil sebelum menyalin HTML. Tombol di dalam pratinjau tidak membuka sesi.</p>
+    </aside>
+    <section aria-label="Pratinjau">
+      <div class="sizes">
+        <button data-width="100%" aria-pressed="true">Desktop</button>
+        <button data-width="375px" aria-pressed="false">HP</button>
+      </div>
+      <iframe sandbox="allow-same-origin" title="Pratinjau isi email"></iframe>
+    </section>
+  </main>
+  <script>
+    const templates = {
+      login: {
+        subject: "Tautan masuk Anda ke Satu Keluarga",
+        preview: "Buka silsilah keluarga Anda tanpa kata sandi. Tautan ini hanya bisa digunakan sekali.",
+        title: "Selamat datang kembali",
+        message: "Gunakan tautan pribadi ini untuk melihat silsilah keluarga Anda tanpa kata sandi.",
+        action: "Masuk ke Satu Keluarga",
+        link: "{{ .ConfirmationURL }}",
+        note: "Tautan ini hanya bisa digunakan sekali. Jangan bagikan kepada siapa pun. Jika Anda tidak meminta tautan masuk, abaikan email ini.",
+      },
+      invite: {
+        subject: "Anda diundang bergabung di Satu Keluarga",
+        preview: "Terima undangan untuk melihat siapa saja yang terhubung dengan Anda.",
+        title: "Mari mengenal keluarga kita",
+        message: "Anda diundang bergabung di Satu Keluarga. Lihat foto kerabat dan telusuri hubungan keluarga dari generasi ke generasi.",
+        action: "Terima undangan",
+        link: "{{ .ConfirmationURL }}",
+        note: "Undangan ini khusus untuk Anda. Jika Anda tidak mengenali undangan ini, abaikan email ini.",
+      },
+      change: {
+        subject: "Konfirmasi perubahan email di Satu Keluarga",
+        preview: "Konfirmasikan alamat email untuk masuk ke silsilah keluarga Anda.",
+        title: "Konfirmasi perubahan email",
+        message: "Untuk mengganti alamat email akun Satu Keluarga Anda, buka tautan konfirmasi yang kami kirim ke alamat lama dan alamat baru.",
+        action: "Konfirmasi perubahan",
+        link: "{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=email_change",
+        note: "Jika Anda tidak meminta perubahan ini, jangan tekan tombol di atas. Hubungi admin keluarga untuk memeriksa akun Anda.",
+      },
+    }
+
+    // Potret dan konektor memakai tabel agar tetap muncul ketika gambar eksternal diblokir.
+    const table = 'role="presentation" cellpadding="0" cellspacing="0" border="0"'
+    const tiny = "font-size:0;line-height:0;"
+    function portrait(color, tint, size) {
+      const head = Math.round(size * .32)
+      const shoulders = Math.round(size * .59)
+      return `<table ${table} align="center" width="${size}" style="margin:auto">
+        <tr><td width="${size}" height="${size}" align="center" valign="middle" bgcolor="${tint}" style="${tiny}border-radius:50%">
+          <div style="width:${head}px;height:${head}px;background-color:${color};border-radius:50%;margin:0 auto 2px"></div>
+          <div style="width:${shoulders}px;height:${Math.round(size * .24)}px;background-color:${color};border-radius:30px 30px 10px 10px;margin:auto"></div>
+        </td></tr></table>`
+    }
+
+    function familyTree() {
+      const wire = "2px solid #80b5a5"
+      return `<div aria-hidden="true" style="${tiny}">
+        <table ${table} align="center" width="138" style="margin:auto"><tr>
+          <td width="48" valign="top">${portrait("#08795e", "#b6e8d6", 48)}</td>
+          <td width="42" valign="bottom" height="62">
+            <table ${table} width="42" style="table-layout:fixed"><tr>
+              <td height="36" style="${tiny}border-top:${wire};border-right:${wire}"></td>
+              <td style="${tiny}border-top:${wire}"></td>
+            </tr></table>
+          </td>
+          <td width="48" valign="top">${portrait("#a84e68", "#ffdae3", 48)}</td>
+        </tr></table>
+        <table ${table} align="center" width="180" style="margin:auto;table-layout:fixed">
+          <tr><td style="${tiny}border-top:${wire};border-left:${wire};border-right:${wire};border-radius:10px 0 0" height="14"></td>
+          <td style="${tiny}border-top:${wire};border-right:${wire};border-radius:0 10px 0 0"></td></tr>
+        </table>
+        <table ${table} align="center" width="218" style="margin:auto"><tr>
+          <td width="40">${portrait("#356eaf", "#d9eaff", 40)}</td><td></td>
+          <td width="40">${portrait("#ffffff", "#08795e", 40)}</td><td></td>
+          <td width="40">${portrait("#08795e", "#b6e8d6", 40)}</td>
+        </tr></table>
+      </div>`
+    }
+
+    function renderEmail(mail, logo = "https://satukeluarga.web.id/brand.png") {
+      return `<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>${mail.subject}</title>
+  <style>
+    a:focus-visible{outline:3px solid #056348;outline-offset:4px}
+    .action:hover{background:#056348!important;border-color:#056348!important}
+    @media only screen and (max-width:480px){
+      .outer{padding:22px 10px!important}
+      .content{padding:26px 20px!important}
+      h1{font-size:24px!important;line-height:31px!important}
+      .action{display:block!important}
+    }
+    @media (prefers-color-scheme:dark){
+      .canvas{background:#14211f!important}
+      .paper{background:#233330!important;border-color:#364c45!important}
+      .art{background-color:#224e40!important;background-image:none!important}
+      .brand img{color:#53ddae!important;filter:brightness(1.8) saturate(.85)}
+      h1,.copy{color:#eff7f4!important}
+      .note{color:#b1c6c1!important;border-color:#4a625d!important}
+      .action{background:#53ddae!important;border-color:#53ddae!important;color:#0d3025!important}
+      .action:hover{background:#82ebbf!important;border-color:#82ebbf!important}
+    }
+  </style>
+</head>
+<body class="canvas" style="margin:0;padding:0;background-color:#f6f9f8">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">${mail.preview}</div>
+  <table ${table} class="canvas" width="100%" bgcolor="#f6f9f8">
+    <tr><td class="outer" align="center" style="padding:36px 16px;font-family:'Plus Jakarta Sans','Segoe UI',Helvetica,Arial,sans-serif">
+      <!--[if mso]><table role="presentation" width="520"><tr><td><![endif]-->
+      <table ${table} width="100%" style="max-width:520px;margin:auto">
+        <tr><td align="center" class="brand" style="padding-bottom:22px;color:#08795e;font-size:26px;line-height:32px;letter-spacing:-1px;font-weight:800">
+          <img src="${logo}" alt="Satu Keluarga" width="168" height="50" style="display:block;margin:auto;border:0;color:#08795e;font-size:22px;font-weight:700">
+        </td></tr>
+        <tr><td class="paper" bgcolor="#ffffff" style="border:1px solid #dee5e3;border-radius:20px">
+          <table ${table} width="100%">
+            <tr><td class="art" align="center" bgcolor="#e0f5ed" style="background-image:radial-gradient(#badfd2 1px,transparent 1px);background-size:18px 18px;padding:24px 0;border-radius:19px 19px 0 0">
+              ${familyTree()}
+            </td></tr>
+            <tr><td class="content" align="center" style="padding:34px 40px 30px;font-family:'Plus Jakarta Sans','Segoe UI',Helvetica,Arial,sans-serif">
+              <h1 style="margin:0 0 12px;font-size:28px;line-height:36px;font-weight:750;letter-spacing:-0.8px;color:#192825;text-wrap:balance">${mail.title}</h1>
+              <p class="copy" style="margin:0 0 24px;font-size:16px;line-height:26px;color:#435550;text-wrap:pretty">${mail.message}</p>
+              <a class="action" href="${mail.link}" style="display:inline-block;background-color:#08795e;border:14px solid #08795e;border-left-width:28px;border-right-width:28px;border-radius:10px;text-decoration:none;color:#ffffff;font-size:16px;line-height:22px;font-weight:700">${mail.action}</a>
+              <p class="note" style="margin:28px 0 0;border-top:1px solid #dee5e3;padding-top:20px;color:#5b6967;font-size:14px;line-height:22px;text-wrap:pretty">${mail.note}</p>
+            </td></tr>
+          </table>
+        </td></tr>
+        <tr><td class="note" align="center" style="padding-top:20px;color:#5b6967;font-size:13px;line-height:20px">satukeluarga.web.id</td></tr>
+      </table>
+      <!--[if mso]></td></tr></table><![endif]-->
+    </td></tr>
+  </table>
+</body>
+</html>`
+    }
+
+    const kind = document.querySelector("#kind")
+    const frame = document.querySelector("iframe")
+    const feedback = document.querySelector("#feedback")
+    const manual = document.querySelector("textarea")
+    const sizes = document.querySelectorAll("[data-width]")
+    function preview() {
+      feedback.textContent = ""
+      manual.hidden = true
+      const mail = templates[kind.value]
+      document.querySelector("#subject").textContent = mail.subject
+      frame.srcdoc = renderEmail(mail, "../public/brand.png").replace(mail.link, "#")
+    }
+    frame.onload = () => {
+      const doc = frame.contentDocument
+      doc.querySelector(".action")?.addEventListener("click", event => event.preventDefault())
+      new ResizeObserver(() => {
+        frame.style.height = `${Math.ceil(doc.body.getBoundingClientRect().height) + 2}px`
+      }).observe(doc.body)
+    }
+    async function copy(value, label) {
+      try {
+        await navigator.clipboard.writeText(value)
+        manual.hidden = true
+        feedback.textContent = `${label} disalin.`
+      } catch {
+        manual.hidden = false
+        manual.value = value
+        manual.select()
+        feedback.textContent = "Salin teks terpilih dengan ⌘C atau Ctrl+C."
+      }
+    }
+    document.querySelector("#copy-subject").onclick = () => copy(templates[kind.value].subject, "Subjek")
+    document.querySelector("#copy-body").onclick = () => copy(renderEmail(templates[kind.value]), "HTML")
+    for (const button of sizes) button.onclick = () => {
+      frame.style.maxWidth = button.dataset.width
+      for (const item of sizes) item.setAttribute("aria-pressed", String(item === button))
+    }
+    kind.onchange = preview
+    preview()
+  </script>
+</body>
+</html>

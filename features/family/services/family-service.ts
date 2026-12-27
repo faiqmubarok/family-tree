@@ -7,7 +7,7 @@ import { canWriteTree } from "@/features/access/services/permissions"
 import { checkActor } from "@/features/access/services/access-service"
 import { withFamilyLock, accessStore } from "@/features/access/services/repository"
 import { RequestError } from "@/lib/api"
-import { type FamilyId, type Update, treeSchema } from "../data/family-validation"
+import { type FamilyId, type ProfileUpdate, type Update, treeSchema } from "../data/family-validation"
 import { parseMobile } from "../data/member-validation"
 import * as repo from "./repository"
 
@@ -57,19 +57,51 @@ export async function updateFamily(actor: Account, update: Update, restore = fal
   })
 }
 
-export async function uploadPhoto(id: FamilyId, file: File) {
+export async function updateOwnProfile(actor: Account, update: ProfileUpdate, file?: File) {
+  if (update.personId !== actor.personId)
+    throw new RequestError("Anda hanya bisa mengedit profil sendiri.", 403)
+
+  const save = (photo?: NewPhoto) => withFamilyLock(async tx => {
+    const store = accessStore(tx)
+    await checkActor(store, actor)
+    const family = await store.family()
+    if (family.revision !== update.revision) throw new RequestError("Data sudah diubah. Muat ulang halaman.", 409)
+    const tree = treeSchema.parse(family.tree)
+    const person = tree.people.find(p => p.id === actor.personId)
+    if (!person || person.deceased) throw new RequestError("Profil Anda tidak tersedia.", 403)
+    const { phone } = update.fields
+    if (phone && phone !== person.phone && parseMobile(phone)?.number !== phone)
+      throw new RequestError("Periksa nomor HP dan kode negara yang dipilih.", 422)
+
+    if (photo) await repo.storePhoto("family", photo.key, photo.content, tx)
+    Object.assign(person, update.fields)
+    person.photo = photo?.key ?? (update.removePhoto ? "" : person.photo)
+    return repo.saveRevision(tx, actor.email, {
+      id: "family", tree, revision: family.revision, summary: `Edit profil sendiri: ${person.name}`.slice(0, 120),
+    })
+  })
+  return file ? withPhoto("family", file, save) : save()
+}
+
+type NewPhoto = { key: string; content: Buffer<ArrayBuffer> | null }
+
+export function uploadPhoto(id: FamilyId, file: File) {
+  return withPhoto(id, file, ({ key, content }) => repo.storePhoto(id, key, content))
+}
+
+async function withPhoto<T>(id: FamilyId, file: File, save: (photo: NewPhoto) => Promise<T>) {
   if (file.size > 8 * 1024 * 1024 || !["image/png", "image/jpeg", "image/webp"].includes(file.type))
     throw new RequestError("Gunakan JPG, PNG, atau WebP hingga 8 MB.", 422)
   const photo = await sharp(await file.arrayBuffer(), { limitInputPixels: 40_000_000 })
     .rotate().resize(512, 512, { fit: "cover" }).webp({ quality: 85 }).toBuffer()
     .catch(() => { throw new RequestError("Foto tidak bisa dibaca.", 422) })
   const key = randomUUID()
-  if (!process.env.SUPABASE_DATABASE_URL) return repo.storePhoto(id, key, Buffer.from(photo))
+  if (!process.env.SUPABASE_DATABASE_URL) return save({ key, content: Buffer.from(photo) })
   const bucket = adminClient().storage.from(photoBucket)
   const path = `${id}/${key}.webp`
   const { error } = await bucket.upload(path, photo, { contentType: "image/webp" })
   if (error) throw new RequestError("Foto gagal diunggah ke penyimpanan privat.", 502)
-  try { return await repo.storePhoto(id, key, null) }
+  try { return await save({ key, content: null }) }
   catch (error) {
     await bucket.remove([path])
     throw error

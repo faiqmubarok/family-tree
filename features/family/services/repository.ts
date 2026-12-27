@@ -16,8 +16,8 @@ export const changes = (familyId: FamilyId) =>
   db.change.findMany({ where: { familyId }, take: 100, orderBy: { id: "desc" } })
 
 export const readPhoto = (id: string) => db.photo.findUnique({ where: { id, familyId: "family" } })
-export const storePhoto = (familyId: FamilyId, id: string, content: Buffer<ArrayBuffer> | null) =>
-  db.photo.create({ data: { id, familyId, content }, select: { id: true } })
+export const storePhoto = (familyId: FamilyId, id: string, content: Buffer<ArrayBuffer> | null, tx: Prisma.TransactionClient = db) =>
+  tx.photo.create({ data: { id, familyId, content }, select: { id: true } })
 export const countPhotos = (familyId: FamilyId, ids: string[]) =>
   db.photo.count({ where: { familyId, id: { in: ids } } })
 

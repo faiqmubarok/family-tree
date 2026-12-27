@@ -17,8 +17,9 @@ import { Checkbox } from "@/components/ui/checkbox"
 type Props = {
   tree: Tree; id: FamilyId; editing?: Person; anchor?: string
   commit: (tree: Tree, summary: string, target: string) => Promise<void>
+  saveOwn?: (person: Person, file?: File) => Promise<void>
 }
-export default function MemberForm({ tree, id, editing, anchor: initialAnchor, commit }: Props) {
+export default function MemberForm({ tree, id, editing, anchor: initialAnchor, commit, saveOwn }: Props) {
   const [anchor, setAnchor] = useState(initialAnchor ?? "")
   const [second, setSecond] = useState("")
   const [choice, setChoice] = useState<LinkChoice>("child")
@@ -39,6 +40,10 @@ export default function MemberForm({ tree, id, editing, anchor: initialAnchor, c
   const linked = relatives.find(p => p.id === existing)
   async function submit(person: Person) {
     try {
+      if (saveOwn) {
+        await saveOwn(person, file)
+        return
+      }
       const member = linked ?? { ...person, photo: file ? await upload(id, file) : person.photo }
       const updated = linkPerson(tree, member, anchor, choice, kind, second)
       if (linked && updated.relations.length === tree.relations.length) {
@@ -107,7 +112,7 @@ export default function MemberForm({ tree, id, editing, anchor: initialAnchor, c
           </div>
         </Field>
         <div className="cols date-row">{input("birthplace", "Tempat lahir")}<DateField control={control} name="birth" /></div>
-        <Field orientation="horizontal">
+        {!saveOwn && <Field orientation="horizontal">
           <Controller control={control} name="deceased" render={({ field }) =>
             <Checkbox id="deceased" ref={field.ref} checked={field.value} onBlur={field.onBlur}
               onCheckedChange={checked => {
@@ -118,8 +123,8 @@ export default function MemberForm({ tree, id, editing, anchor: initialAnchor, c
                 }
               }} />} />
           <FieldLabel htmlFor="deceased">Sudah wafat</FieldLabel>
-        </Field>
-        {deceased && <div className="cols date-row"><DateField control={control} name="death" earliest={birth} />{input("burial", "Lokasi makam")}</div>}
+        </Field>}
+        {!saveOwn && deceased && <div className="cols date-row"><DateField control={control} name="death" earliest={birth} />{input("burial", "Lokasi makam")}</div>}
         {input("city", "Domisili")}
         <div className="cols">{input("work", "Pekerjaan")}
           <Field><FieldLabel htmlFor="education">Pendidikan</FieldLabel>
@@ -133,12 +138,13 @@ export default function MemberForm({ tree, id, editing, anchor: initialAnchor, c
         </div>
         <PhoneField control={control} />
         {input("email", tree.people.length ? "Email kontak" : "Email pemilik *")}
-        <small>{tree.people.length ? "Email ini terlihat oleh keluarga. Untuk memberi akses masuk, gunakan Undangan & akses di profil."
+        <small>{saveOwn ? "Email ini terlihat oleh keluarga. Mengubahnya tidak mengubah email masuk Anda."
+          : tree.people.length ? "Email ini terlihat oleh keluarga. Untuk memberi akses masuk, gunakan Undangan & akses di profil."
           : "Gunakan email pribadi Anda untuk masuk sebagai pemilik."}</small>
         {input("bio", "Cerita singkat")}
       </>}
       <FieldError>{errors.root?.message}</FieldError>
-      <Button disabled={isSubmitting} type="submit">{isSubmitting ? "Menyimpan..." : linked ? "Hubungkan anggota" : "Simpan anggota"}</Button>
+      <Button disabled={isSubmitting} type="submit">{isSubmitting ? "Menyimpan..." : saveOwn ? "Simpan profil" : linked ? "Hubungkan anggota" : "Simpan anggota"}</Button>
     </FieldGroup>
   </form>
 }

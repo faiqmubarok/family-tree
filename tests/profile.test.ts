@@ -1,0 +1,58 @@
+import { strict as assert } from "node:assert"
+import { test } from "node:test"
+import { db } from "../lib/db"
+import type { Account } from "../features/access/data/access-validation"
+import { profileFields, profileUpdateSchema, type Tree } from "../features/family/data/family-validation"
+import { updateOwnProfile } from "../features/family/services/family-service"
+import { example } from "./example"
+
+const viewer: Account = { personId: "3", role: "VIEWER", email: "login@example.org", admin: false, local: false }
+const fields = profileFields.parse({ ...example.people[2], name: "Budi Santoso", email: "kontak@example.org" })
+const update = { personId: viewer.personId, revision: 7, fields, removePhoto: false }
+
+test("Formulir profil menolak perubahan di luar biodata dan referensi foto dari klien", () => {
+  for (const extra of [
+    { id: "4" }, { role: "ADMIN" }, { position: { x: 0, y: 0 } }, { deceased: true },
+    { burial: "Bandung" }, { death: "2020" }, { photo: crypto.randomUUID() },
+  ]) {
+    assert.equal(profileUpdateSchema.safeParse({ ...update, fields: { ...fields, ...extra } }).success, false)
+  }
+  assert.equal(profileUpdateSchema.safeParse({ ...update, tree: example, relations: [] }).success, false)
+})
+
+test("Edit profil hanya mengubah anggota yang masuk dan memeriksa ulang akses serta revisi", async t => {
+  const tree = structuredClone(example)
+  const mine = tree.people[2]
+  mine.position = { x: 10, y: 20 }
+  mine.photo = crypto.randomUUID()
+  let active = true
+  const writes: Tree[] = []
+  const tx = {
+    $queryRaw: async () => [],
+    membership: { findUnique: async () => active ? { ...viewer, authId: "verified" } : null },
+    family: {
+      findUniqueOrThrow: async () => ({ tree, revision: 7 }),
+      update: async ({ data }: { data: { tree: Tree; changes: { create: { actor: string } } } }) => {
+        assert.equal(data.changes.create.actor, viewer.email)
+        writes.push(data.tree)
+        return { tree: data.tree, revision: 8 }
+      },
+    },
+  }
+  const original = db.$transaction
+  t.after(() => { db.$transaction = original })
+  Object.assign(db, { $transaction: (run: (client: typeof tx) => Promise<unknown>) => run(tx) })
+
+  await updateOwnProfile(viewer, profileUpdateSchema.parse(update))
+  const expected = structuredClone(tree)
+  Object.assign(expected.people[2], fields)
+  assert.deepEqual(writes[0], expected)
+  await updateOwnProfile(viewer, { ...update, removePhoto: true })
+  assert.equal(writes[1].people[2].photo, "")
+  await assert.rejects(updateOwnProfile(viewer, { ...update, personId: "4" }), { status: 403 })
+  await assert.rejects(updateOwnProfile(viewer, { ...update, revision: 6 }), { status: 409 })
+  await assert.rejects(updateOwnProfile(viewer, { ...update, fields: { ...fields, phone: "123" } }), { status: 422 })
+  active = false
+  await assert.rejects(updateOwnProfile(viewer, update), { status: 403 })
+  assert.equal(writes.length, 2)
+})

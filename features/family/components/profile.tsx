@@ -9,7 +9,7 @@ import { label, other, years } from "../services/graph"
 import { displayDate } from "../services/dates"
 
 export default function Profile({ tree, person: p, admin, edit, add, go, commit, locate, access }: {
-  tree: Tree; person: Person; admin: boolean; edit: () => void; add: () => void; access?: () => void
+  tree: Tree; person: Person; admin: boolean; edit?: () => void; add: () => void; access?: () => void
   locate?: () => void
   go: (id: string) => void; commit: (tree: Tree, summary: string) => Promise<void>
 }) {
@@ -25,8 +25,10 @@ export default function Profile({ tree, person: p, admin, edit, add, go, commit,
   return <div className="profile">
     <Portrait person={p} badge /><h2>{p.name}</h2><p>{years(p)}</p>
     <div className="row">
-      {admin && <><Button onClick={add}><Plus data-icon="inline-start" />Tambah kerabat</Button>
-        <Button variant="outline" onClick={edit}><Pencil data-icon="inline-start" />Edit</Button></>}
+      {admin && <Button onClick={add}><Plus data-icon="inline-start" />Tambah kerabat</Button>}
+      {edit && <Button variant={admin ? "outline" : "default"} onClick={edit}>
+        <Pencil data-icon="inline-start" />{admin ? "Edit" : "Edit profil saya"}
+      </Button>}
       <Button variant="outline" title="Salin tautan profil" aria-label="Salin tautan profil" onClick={async () => {
         try { await navigator.clipboard.writeText(`${location.origin}/?anggota=${p.id}`); toast.success("Tautan profil disalin") }
         catch { toast.error("Izinkan akses papan klip untuk menyalin tautan.") }

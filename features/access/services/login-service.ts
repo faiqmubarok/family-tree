@@ -23,7 +23,7 @@ export async function sendLogin(email: string, token?: string) {
     }
     const sent = new Date()
     await store.update(member.personId, { email, tokenHash: null, lastSent: sent })
-    if (token) await store.log("Akar", `Menunggu verifikasi undangan profil ${member.personId}`)
+    if (token) await store.log("Satu Keluarga", `Menunggu verifikasi undangan profil ${member.personId}`)
     return { member, sent }
   })
   if (!reservation) return false
@@ -49,7 +49,7 @@ export async function sendLogin(email: string, token?: string) {
         await store.update(member.personId, {
           email: member.email, tokenHash: member.tokenHash, expiresAt: member.expiresAt,
         })
-        await store.log("Akar", `Email gagal dikirim, undangan profil ${member.personId} dapat dicoba lagi`)
+        await store.log("Satu Keluarga", `Email gagal dikirim, undangan profil ${member.personId} dapat dicoba lagi`)
       }
     })
     throw new RequestError("Email belum terkirim. Coba lagi dalam satu menit atau hubungi admin.", 503)

@@ -194,10 +194,11 @@ svg.lucide { width: 19px; height: 19px; stroke-width: 1.9; flex-shrink: 0; }
   display: flex; gap: 22px; align-items: center; border-bottom: 1px solid var(--border);
   background: var(--background);
 }
-.brand { display: flex; align-items: center; gap: 8px; color: var(--primary); font-weight: 800; font-size: 27px; letter-spacing: -.04em; }
-.brand span { width: 34px; height: 38px; background: currentColor; mask: url(/icon.svg) center / contain no-repeat; }
+.brand { display: block; flex: none; width: 148px; }
+.brand img { display: block; width: 100%; height: auto; }
+.dark .brand img { filter: brightness(1.8) saturate(.85); }
 .topbar > [data-slot="separator"] { height: 30px; align-self: center; }
-.family-menu { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 25vw; height: 44px; font-size: 16px; font-weight: 700; letter-spacing: -.025em; }
+.family-menu { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: min(25vw, 35.5vw - 240px); height: 44px; font-size: 16px; font-weight: 700; letter-spacing: -.025em; }
 .family-menu svg, .filter svg:last-child { width: 16px; color: var(--muted-foreground); }
 .actions, .row { display: flex; gap: 12px; align-items: center; }
 .actions { margin-left: auto; }
@@ -296,7 +297,7 @@ svg.lucide { width: 19px; height: 19px; stroke-width: 1.9; flex-shrink: 0; }
 }
 .welcome { display: grid; min-height: 100dvh; padding: 18px; place-items: center; background: radial-gradient(var(--dots) 1px, transparent 1px) 0 0 / 22px 22px var(--canvas); }
 .signin { width: min(100%, 424px); min-width: 0; display: grid; gap: 16px; padding: clamp(24px, 5vw, 36px); background: var(--card); border-radius: 20px; box-shadow: var(--lift); overflow-wrap: anywhere; }
-.signin .brand { margin-bottom: 8px; }
+.signin .brand { width: min(202px, 100%); margin-bottom: 8px; }
 .signin h1 { letter-spacing: -.03em; }
 .signin p, .email-form p, .email-state p, .access p { color: var(--muted-foreground); line-height: 1.65; }
 .signin p[role=alert] { color: var(--destructive); }
@@ -399,13 +400,16 @@ small { display: block; font-size: 12px; font-weight: 500; }
 }
 @media (max-width: 1150px) {
   .topbar { gap: 15px; padding-inline: 20px; }
-  .family-menu { max-width: 18vw; }
+  .topbar .brand { width: 134px; }
+  .family-menu { max-width: calc(35.5vw - 202px); }
   .actions .export { padding: 0; width: 42px; }
   .export span { display: none; }
   .stage { --edge: 18px; }
   .canvas .react-flow__minimap svg { width: 125px; height: 73px; }
 }
 @media (max-width: 970px) {
+  .topbar .brand { width: 54px; }
+  .family-menu { max-width: 23vw; }
   .actions .add-member span, .views .filter span, .filter svg:last-child { display: none; }
   .actions .add-member { width: 42px; padding: 0; }
   .searchbox { left: 55%; }
@@ -424,9 +428,8 @@ small { display: block; font-size: 12px; font-weight: 500; }
 @media (max-width: 700px) {
   .mobile-export { display: flex; }
   .topbar { height: 64px; padding-inline: 12px; gap: 6px; }
-  .topbar > [data-slot=separator], .actions .export, .brand { display: none; }
-  .topbar .brand { display: flex; font-size: 0; gap: 0; }
-  .brand span { width: 29px; height: 32px; }
+  .topbar > [data-slot=separator], .actions .export { display: none; }
+  .topbar .brand { width: 46px; }
   .account, .account .portrait { width: 35px; height: 35px; }
   .family-menu { font-size: 14px; flex: 1; max-width: none; gap: 4px; margin-left: 4px; }
   .actions .add-member { width: 38px; height: 38px; }

@@ -54,7 +54,7 @@ export function Restore({ id, commit }: { id: FamilyId; commit: (tree: Tree, sum
     if (!(file instanceof File)) return
     setPending(true)
     try { await commit(await restoreTree(id, file), "Pulihkan cadangan") }
-    catch { toast.error("Cadangan tidak dapat dibaca. Pilih berkas JSON yang diekspor dari Akar.") }
+    catch { toast.error("Cadangan tidak dapat dibaca. Pilih berkas JSON yang diekspor dari Satu Keluarga.") }
     finally { setPending(false) }
   }}><FieldGroup>
     <Field><FieldLabel htmlFor="backup">Berkas cadangan JSON</FieldLabel>

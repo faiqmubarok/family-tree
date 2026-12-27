@@ -14,22 +14,27 @@ const date = z.string().trim().refine(value => {
   return parsed.getUTCFullYear() > 0 && parsed.toISOString().startsWith(iso) && iso <= todayISO()
 }, "Gunakan tahun atau tanggal TTTT-BB-HH yang sudah lewat.")
 
-export const personSchema = z.object({
-  id,
+// Hanya kolom ini yang boleh diisi sendiri oleh anggota.
+export const profileFields = z.object({
   name: short.min(1, "Isi nama anggota."),
   nickname: short,
   gender: z.enum(["M", "F", ""]),
   birth: date,
   birthplace: short,
-  deceased: z.boolean(),
-  death: date,
-  burial: short,
   city: short,
   work: short,
   education: short,
   phone: short,
   email: z.union([z.email("Periksa alamat email."), z.literal("")]),
   bio: z.string().trim().max(3000, "Maksimal 3.000 karakter."),
+})
+
+export const personSchema = z.object({
+  id,
+  ...profileFields.shape,
+  deceased: z.boolean(),
+  death: date,
+  burial: short,
   photo: z.union([z.literal(""), z.uuid()]),
   position: z.object({ x: z.number().min(-1e7).max(1e7), y: z.number().min(-1e7).max(1e7) }).optional(),
 }).refine(p => !p.death || p.deceased && (!p.birth || p.birth <= p.death.padEnd(10, "9")), {
@@ -93,3 +98,11 @@ export const updateSchema = z.object({
 })
 export type Update = z.infer<typeof updateSchema>
 export type Snapshot = Pick<Update, "tree" | "revision">
+
+export const profileUpdateSchema = z.strictObject({
+  personId: id,
+  revision: updateSchema.shape.revision,
+  fields: z.strictObject(profileFields.shape),
+  removePhoto: z.boolean(),
+})
+export type ProfileUpdate = z.infer<typeof profileUpdateSchema>

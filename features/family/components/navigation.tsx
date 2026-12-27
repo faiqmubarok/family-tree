@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useTheme } from "next-themes"
 import { signOut } from "@/features/access/api/auth"
+import { Brand } from "@/components/brand"
 import {
   CalendarDays, Check, ChevronDown, DatabaseBackup, Download, FileImage, FileUp, History,
   Layers, List, LogOut, Moon, Network, Pencil, Plus, Printer, Route, Search, Shield, Sun,
@@ -85,7 +86,7 @@ export function Header({ tree, account, mine, show, go, download, list }: Header
   const owner = account.role === "OWNER"
   const dark = resolvedTheme === "dark"
   return <header className="topbar">
-    <div className="brand"><span />Akar</div>
+    <Brand responsive />
     <Separator orientation="vertical" />
     <Menu>
       <Trigger className="family-menu"><span className="truncate">{tree.title}</span><ChevronDown /></Trigger>

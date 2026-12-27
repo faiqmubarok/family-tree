@@ -1,4 +1,5 @@
 import { authReady } from "@/lib/supabase";
+import { Brand } from "@/components/brand";
 import EmailForm from "./email-form";
 import LoginCallback from "./login-callback";
 
@@ -12,10 +13,7 @@ export default function Welcome({
   return (
     <main className="welcome">
       <section className="signin">
-        <div className="brand">
-          <span />
-          Akar
-        </div>
+        <Brand />
         <h1>{invitation ? "Undangan keluarga" : process.env.AKAR_FAMILY_NAME || "Silsilah Keluarga"}</h1>
         <p>
           {invitation

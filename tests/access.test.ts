@@ -35,7 +35,7 @@ test("Akses aktif hanya bisa dipulihkan setelah admin memastikan identitas", () 
   assert.equal(loginSchema.safeParse({ email: invite.email, token: "tidak-sah" }).success, false)
 })
 
-test("Anggota hanya membaca; admin bisa menata kartu dan mengedit profil tanpa mengganti pohon", () => {
+test("Anggota tidak bisa menulis seluruh pohon; admin bisa menata kartu dan mengedit profil", () => {
   const reposition = { ...example, people: example.people.map(p => ({ ...p, position: { x: 40, y: 50 } })) }
   assert.equal(canWriteTree("VIEWER", example, reposition), false)
   assert.equal(canWriteTree("ADMIN", example, reposition), true)

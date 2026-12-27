@@ -1,7 +1,7 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useCallback, useState } from "react"
 import { toast } from "sonner"
-import { treeSchema, type FamilyId, type Snapshot, type Tree, type Update } from "../data/family-validation"
+import { profileFields, treeSchema, type FamilyId, type Person, type ProfileUpdate, type Snapshot, type Tree, type Update } from "../data/family-validation"
 import type { AccessAction, AccessEntry, AccessResult } from "@/features/access/data/access-validation"
 
 export async function request<T>(url: string, body?: unknown, method = "POST"): Promise<T> {
@@ -33,6 +33,21 @@ export function useFamily(id: FamilyId, initial: Snapshot) {
   const { data } = useQuery({ ...familyOptions(id), initialData: initial })
   const [past, setPast] = useState<Tree[]>([])
   const [future, setFuture] = useState<Tree[]>([])
+  const profile = useMutation({
+    mutationFn: ({ person, file }: { person: Person; file?: File }) => {
+      const update: ProfileUpdate = {
+        personId: person.id, revision: data.revision, fields: profileFields.parse(person), removePhoto: !person.photo,
+      }
+      const body = new FormData()
+      body.set("profile", JSON.stringify(update))
+      if (file) body.set("file", file)
+      return request<Snapshot>("profile", body, "PUT")
+    },
+    onSuccess: result => {
+      client.setQueryData(keys.tree(id), result)
+      void client.invalidateQueries({ queryKey: keys.history(id) })
+    },
+  })
   const mutation = useMutation({
     mutationFn: ({ update, restore }: { update: Update; restore: boolean }) =>
       request<Snapshot>(restore ? "backup" : "family", update, "PUT"),
@@ -63,7 +78,7 @@ export function useFamily(id: FamilyId, initial: Snapshot) {
   const undo = useCallback(() => save(past.at(-1)!, "Urungkan perubahan", "undo"), [past, save])
   const redo = useCallback(() => save(future.at(-1)!, "Ulangi perubahan", "redo"), [future, save])
   return {
-    tree: data.tree, save, pending: isPending,
+    tree: data.tree, save, saveProfile: profile.mutateAsync, pending: isPending || profile.isPending,
     undo: past.length ? undo : undefined,
     redo: future.length ? redo : undefined,
   }

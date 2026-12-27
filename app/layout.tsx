@@ -5,7 +5,24 @@ import "./globals.css"
 import { ThemeProvider } from "next-themes"
 import { Toaster } from "@/components/ui/sonner"
 
-export const metadata: Metadata = { title: "Akar — Silsilah Keluarga", robots: "noindex, nofollow" }
+const title = "Satu Keluarga — Silsilah Keluarga"
+const description = "Kenali kerabat dan telusuri hubungan keluarga dari generasi ke generasi."
+
+export const metadata: Metadata = {
+  metadataBase: new URL("https://satukeluarga.web.id"),
+  title,
+  description,
+  robots: "noindex, nofollow",
+  openGraph: {
+    type: "website",
+    siteName: "Satu Keluarga",
+    locale: "id_ID",
+    url: "./",
+    title,
+    description,
+  },
+  twitter: { card: "summary_large_image" },
+}
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return <html lang="id" suppressHydrationWarning>

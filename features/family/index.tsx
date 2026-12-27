@@ -33,7 +33,7 @@ const titles: Record<Panel, string> = {
 const noPath: string[] = []
 
 function Workspace({ account, id, initial, focus }: Props) {
-  const { tree, save, undo, redo, pending } = useFamily(id, initial)
+  const { tree, save, saveProfile, undo, redo, pending } = useFamily(id, initial)
   const { getNodes } = useReactFlow()
   const mine = tree.people.find(p => p.id === account.personId)
   const [picked, setPicked] = useState(focus ?? mine?.id)
@@ -48,6 +48,8 @@ function Workspace({ account, id, initial, focus }: Props) {
   const plan = useMemo(() => arrange(tree), [tree])
   const levels = Math.max(0, ...plan.units.map(u => u.depth + 1))
   const person = tree.people.find(p => p.id === picked)
+  const ownProfile = !!person && person.id === account.personId && !person.deceased
+  const canEdit = account.admin || ownProfile
   const show = useCallback((p: Panel) => { setAnchor(""); setPanel(p) }, [])
   const open = useCallback((key: string) => { setPicked(key); show("profile") }, [show])
   const expand = useCallback(() => setDepth(0), [])
@@ -106,12 +108,19 @@ function Workspace({ account, id, initial, focus }: Props) {
     </section>
     <Dialog open={!!panel} onOpenChange={v => { if (!v) setPanel(null) }}>
       {panel && <DialogContent ref={dialog} initialFocus={dialog} className={["profile","add","edit","access"].includes(panel) ? "drawer" : "popup"}>
-        <DialogTitle>{titles[panel]}</DialogTitle>
+        <DialogTitle>{panel === "edit" && !account.admin ? "Edit profil saya" : titles[panel]}</DialogTitle>
         {panel === "profile" && person && <Profile key={person.id} {...{ tree, person, go, commit }}
           access={account.admin && person.id !== mine?.id && !person.deceased ? () => { setAnchor(person.id); setPanel("access") } : undefined}
           locate={list ? () => { setPanel(null); setRoute(undefined); locate(person.id) } : undefined}
-          admin={account.admin} edit={() => show("edit")} add={() => { setPanel("add"); setAnchor(person.id) }} />}
-        {(panel === "add" || panel === "edit") && <MemberForm {...{ tree, id, commit, anchor }} editing={panel === "edit" ? person : undefined} />}
+          admin={account.admin} edit={canEdit ? () => show("edit") : undefined}
+          add={() => { setPanel("add"); setAnchor(person.id) }} />}
+        {panel === "add" && account.admin && <MemberForm {...{ tree, id, commit, anchor }} />}
+        {panel === "edit" && person && canEdit && <MemberForm key={person.id} {...{ tree, id, commit }} editing={person}
+          saveOwn={account.admin ? undefined : async (person, file) => {
+            await saveProfile({ person, file })
+            setPanel("profile")
+            toast.success("Profil Anda tersimpan")
+          }} />}
         {panel === "connection" && <Connection tree={tree} start={person?.id} show={(ids, title) => {
           setPanel(null); setRoute({ ids, title }); locate(ids[0])
         }} />}

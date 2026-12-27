@@ -1,5 +1,5 @@
 ---
-name: Akar
+name: Satu Keluarga
 description: Silsilah keluarga di kanvas bertitik yang bisa digeser dan diperbesar.
 colors:
   primary: "#08795e"
@@ -20,7 +20,6 @@ colors:
   border: "#dee5e3"
   input: "#d5dfdc"
 typography:
-  brand: { fontFamily: "Plus Jakarta Sans Variable, sans-serif", fontSize: "27px", fontWeight: 800, letterSpacing: "-0.04em" }
   heading: { fontFamily: "Plus Jakarta Sans Variable, sans-serif", fontSize: "24px", fontWeight: 700 }
   profile: { fontFamily: "Plus Jakarta Sans Variable, sans-serif", fontSize: "22px", fontWeight: 720 }
   dialog: { fontFamily: "Plus Jakarta Sans Variable, sans-serif", fontSize: "19px", fontWeight: 720, letterSpacing: "-0.025em" }
@@ -71,7 +70,7 @@ components:
   input: { textColor: "{colors.foreground}", rounded: "{rounded.field}", height: "42px", padding: "4px 11px" }
 ---
 
-# Design System: Akar
+# Design System: Satu Keluarga
 
 ## Overview
 
@@ -106,7 +105,8 @@ Palet terang memadukan putih dan abu kehijauan agar warna foto tetap menonjol.
 
 Plus Jakarta Sans Variable, dengan cadangan sans-serif, mengandalkan perbedaan bobot pada ukuran yang berdekatan. Ukuran kartu diukur sebelum zoom.
 
-- **Identitas dan judul:** Akar 27/800, judul daftar 24/700, nama profil 22/720, judul dialog 19/720 (px/bobot).
+- **Identitas:** logo lengkap `brand.png` pada halaman masuk dan undangan (lebar 202 px), email (168 px), serta bilah atas (148 atau 134 px). Pada lebar ≤970 px, bilah atas memakai simbol `brand-mark.png` (54 atau 46 px). Keduanya dipangkas dari WebP asli di `public/` dengan proporsi tetap.
+- **Judul:** judul daftar 24/700, nama profil 22/720, judul dialog 19/720 (px/bobot).
 - **Kartu:** nama satu baris 16/23 px, bobot 720; tahun 14/20 px, bobot 500. Pada lebar ≤700 px ukuran huruf naik menjadi 18 dan 16 px dengan tinggi baris tetap.
 - **Kontrol:** teks dasar 14 px, tombol berbobot 650, penanda “Anda” 12 px tebal. Persentase zoom memakai angka tabular.
 
