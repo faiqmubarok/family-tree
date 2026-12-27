@@ -1,0 +1,64 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Satu revisi menyimpan semua hubungan dan koordinat secara atomik.
+model Family {
+  id        String   @id
+  revision  Int      @default(0)
+  tree      Json
+  updatedAt DateTime @updatedAt
+  photos    Photo[]
+  changes   Change[]
+}
+
+model Photo {
+  id       String @id @default(uuid()) @db.Uuid
+  familyId String
+  family   Family @relation(fields: [familyId], references: [id])
+  content  Bytes?
+
+  @@index([familyId])
+}
+
+model Change {
+  id        Int      @id @default(autoincrement())
+  familyId  String
+  family    Family   @relation(fields: [familyId], references: [id])
+  actor     String
+  summary   String
+  createdAt DateTime @default(now())
+
+  @@index([familyId, id(sort: Desc)])
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  VIEWER
+}
+
+model Membership {
+  personId  String    @id
+  email     String?   @unique
+  authId    String?   @unique @db.Uuid
+  role      Role      @default(VIEWER)
+  tokenHash String?   @unique
+  expiresAt DateTime?
+  lastSent  DateTime?
+  sessions Login[]
+}
+
+model Login {
+  sessionId String     @id @db.Uuid
+  personId  String
+  member    Membership @relation(fields: [personId], references: [personId], onDelete: Cascade)
+  createdAt DateTime   @default(now())
+
+  @@index([personId])
+}

@@ -1,0 +1,144 @@
+import { useMemo, useState } from "react"
+import { Controller, useForm, useWatch } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { Button } from "@/components/ui/button"
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import { Choice, PersonSelect } from "./choice"
+import { blank, isPair, type FamilyId, type Person, type Tree } from "../data/family-validation"
+import { educationLevels, memberSchema, phoneFields, type MemberFields } from "../data/member-validation"
+import { linkPerson, other, years, type LinkChoice } from "../services/graph"
+import { upload } from "../api/use-family"
+import { Portrait } from "./portrait"
+import DateField from "./date-field"
+import PhoneField from "./phone-field"
+import { Checkbox } from "@/components/ui/checkbox"
+
+type Props = {
+  tree: Tree; id: FamilyId; editing?: Person; anchor?: string
+  commit: (tree: Tree, summary: string, target: string) => Promise<void>
+}
+export default function MemberForm({ tree, id, editing, anchor: initialAnchor, commit }: Props) {
+  const [anchor, setAnchor] = useState(initialAnchor ?? "")
+  const [second, setSecond] = useState("")
+  const [choice, setChoice] = useState<LinkChoice>("child")
+  const [kind, setKind] = useState<"birth" | "step" | "adopt">("birth")
+  const [file, setFile] = useState<File>()
+  const [existing, setExisting] = useState("")
+  const [newId] = useState(() => crypto.randomUUID())
+  const defaults = useMemo(() => ({
+    ...(editing ?? { ...blank, id: newId }), ...phoneFields(editing?.phone ?? ""),
+  }), [editing, newId])
+  const schema = useMemo(() => memberSchema(editing?.phone), [editing?.phone])
+  const { control, register, setError, setValue, handleSubmit, formState: { errors, isSubmitting } } =
+    useForm<MemberFields, unknown, Person>({ defaultValues: defaults, resolver: zodResolver(schema), mode: "onTouched" })
+  const [deceased, photo, name, birth] = useWatch({ control, name: ["deceased", "photo", "name", "birth"] })
+  const duplicate = name && tree.people.find(p => p.id !== editing?.id && p.name.toLowerCase() === name.trim().toLowerCase())
+  const pairs = tree.relations.filter(r => isPair(r) && (r.from === anchor || r.to === anchor)).map(r => other(r, anchor))
+  const relatives = useMemo(() => tree.people.filter(p => p.id !== anchor), [tree.people, anchor])
+  const linked = relatives.find(p => p.id === existing)
+  async function submit(person: Person) {
+    try {
+      const member = linked ?? { ...person, photo: file ? await upload(id, file) : person.photo }
+      const updated = linkPerson(tree, member, anchor, choice, kind, second)
+      if (linked && updated.relations.length === tree.relations.length) {
+        setError("root", { message: "Tidak ada hubungan baru yang bisa ditambahkan." })
+        return
+      }
+      await commit(updated, `${editing ? "Edit" : linked ? "Hubungkan" : "Tambah"} ${member.name}`.slice(0, 120), member.id)
+    } catch (error) {
+      setError("root", { message: error instanceof Error ? error.message : "Gagal menyimpan anggota." })
+    }
+  }
+  function input(key: Exclude<keyof Person, "position" | "deceased" | "gender" | "id">, title: string, placeholder = "") {
+    return <Field data-invalid={!!errors[key]}>
+      <FieldLabel htmlFor={key}>{title}</FieldLabel>
+      <Input id={key} aria-invalid={!!errors[key]} {...register(key)} placeholder={placeholder} />
+      <FieldError>{errors[key]?.message}</FieldError>
+    </Field>
+  }
+  return <form className="edit" noValidate onSubmit={linked ? async e => { e.preventDefault(); await submit(linked) } : handleSubmit(submit)}>
+    <FieldGroup>
+      {!editing && tree.people.length > 0 && <>
+        <PersonSelect title="Hubungkan dengan" value={anchor} people={tree.people} empty="Tanpa hubungan dulu"
+          onChange={v => { setAnchor(v); setSecond(""); setExisting("") }} />
+        {anchor && <>
+          <div className="cols">
+            <Field><FieldLabel htmlFor="relation">Sebagai</FieldLabel>
+              <Choice<LinkChoice> id="relation" title="Sebagai" value={choice}
+                onChange={v => { setChoice(v); setSecond("") }} items={[
+                  { value: "child", label: "Anak" }, { value: "parent", label: "Orang tua" },
+                  { value: "partner", label: "Pasangan" }, { value: "former", label: "Mantan pasangan" },
+                  { value: "sibling", label: "Saudara kandung" },
+                ]} />
+            </Field>
+            {(choice === "child" || choice === "parent") && <Field>
+              <FieldLabel htmlFor="kind">Hubungan</FieldLabel>
+              <Choice<typeof kind> id="kind" title="Hubungan" value={kind} onChange={setKind} items={[
+                { value: "birth", label: "Kandung" }, { value: "adopt", label: "Angkat" }, { value: "step", label: "Tiri" },
+              ]} />
+            </Field>}
+          </div>
+          {choice === "child" && pairs.length > 0 &&
+            <PersonSelect title="Orang tua kedua" empty="Hanya satu orang tua" value={second}
+              people={relatives.filter(p => pairs.includes(p.id))} onChange={setSecond} />}
+          {!!relatives.length && <PersonSelect title="Anggota" value={existing} onChange={setExisting}
+            empty="Buat profil baru" people={relatives} />}
+        </>}
+      </>}
+      {!linked && <>
+        {input("name", "Nama lengkap *", "Masukkan nama")}
+        {duplicate && <p role="status">Nama sama dengan {duplicate.name} ({years(duplicate) || "tanpa tahun"}). Periksa sebelum menyimpan.</p>}
+        <div className="cols">
+          {input("nickname", "Nama panggilan")}
+          <Field><FieldLabel htmlFor="gender">Jenis kelamin</FieldLabel>
+            <Controller control={control} name="gender" render={({ field }) =>
+              <Choice id="gender" title="Jenis kelamin" {...field} items={[
+                { value: "", label: "Belum diisi" }, { value: "M", label: "Laki-laki" }, { value: "F", label: "Perempuan" },
+              ]} />} />
+          </Field>
+        </div>
+        <Field>
+          <FieldLabel htmlFor="photo">Foto profil</FieldLabel>
+          <div className="photo-upload">
+            {photo && <Portrait person={{ ...blank, photo }} />}
+            <Input type="file" id="photo" accept="image/png,image/jpeg,image/webp" onChange={e => setFile(e.target.files?.[0])} />
+            {photo && <Button type="button" variant="ghost" onClick={() => setValue("photo", "")}>Lepas</Button>}
+          </div>
+        </Field>
+        <div className="cols date-row">{input("birthplace", "Tempat lahir")}<DateField control={control} name="birth" /></div>
+        <Field orientation="horizontal">
+          <Controller control={control} name="deceased" render={({ field }) =>
+            <Checkbox id="deceased" ref={field.ref} checked={field.value} onBlur={field.onBlur}
+              onCheckedChange={checked => {
+                field.onChange(checked)
+                if (!checked) {
+                  setValue("death", "", { shouldValidate: true })
+                  setValue("burial", "")
+                }
+              }} />} />
+          <FieldLabel htmlFor="deceased">Sudah wafat</FieldLabel>
+        </Field>
+        {deceased && <div className="cols date-row"><DateField control={control} name="death" earliest={birth} />{input("burial", "Lokasi makam")}</div>}
+        {input("city", "Domisili")}
+        <div className="cols">{input("work", "Pekerjaan")}
+          <Field><FieldLabel htmlFor="education">Pendidikan</FieldLabel>
+            <Controller control={control} name="education" render={({ field }) =>
+              <Choice id="education" title="Pendidikan" {...field} items={[
+                { value: "", label: "Belum diisi" },
+                ...Array.from(new Set([...educationLevels, editing?.education])).flatMap(level =>
+                  level ? [{ value: level, label: level }] : []),
+              ]} />} />
+          </Field>
+        </div>
+        <PhoneField control={control} />
+        {input("email", tree.people.length ? "Email kontak" : "Email pemilik *")}
+        <small>{tree.people.length ? "Email ini terlihat oleh keluarga. Untuk memberi akses masuk, gunakan Undangan & akses di profil."
+          : "Gunakan email pribadi Anda untuk masuk sebagai pemilik."}</small>
+        {input("bio", "Cerita singkat")}
+      </>}
+      <FieldError>{errors.root?.message}</FieldError>
+      <Button disabled={isSubmitting} type="submit">{isSubmitting ? "Menyimpan..." : linked ? "Hubungkan anggota" : "Simpan anggota"}</Button>
+    </FieldGroup>
+  </form>
+}

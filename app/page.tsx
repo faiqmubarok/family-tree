@@ -1,0 +1,11 @@
+import Family from "@/features/family"
+import { getAccount } from "@/lib/auth"
+import { readFamily } from "@/features/family/services/family-service"
+import Welcome from "@/features/access/components/welcome"
+
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  const [account, params] = await Promise.all([getAccount(true), searchParams])
+  if (!account || params.status === "pending") return <Welcome status={params.status} />
+  const initial = await readFamily("family")
+  return <Family account={account} initial={initial} id="family" focus={params.anggota} />
+}

@@ -1,0 +1,104 @@
+# Akar — Silsilah Keluarga
+
+Web internal untuk satu keluarga besar. Next.js, React Flow, PostgreSQL,
+Prisma, Supabase Auth dan Storage, TanStack Query, React Hook Form, Zod dan shadcn/ui.
+
+## Di laptop ini
+
+Jalankan `npm run dev`, buka [Akar](http://127.0.0.1:3000), lalu masukkan
+email yang terdaftar. Jika `SUPABASE_DATABASE_URL` terisi, aplikasi membaca
+dan menulis langsung ke Supabase. PostgreSQL lokal boleh dimatikan.
+
+## Instalasi baru
+
+Gunakan Node.js 22.12+ dan PostgreSQL 15+.
+
+1. Jalankan `npm ci`. Untuk instalasi baru, salin `.env.example` ke `.env`.
+2. Isi `SUPABASE_DATABASE_URL` untuk aplikasi dan `SUPABASE_DIRECT_URL`
+   untuk migrasi. Gunakan URL dari proyek di `lib/project.ts`. Koneksi
+   langsung memakai pengguna `postgres` dan host `db.<ref>.supabase.co`.
+   Session pooler memakai `postgres.<ref>` dan host pooler. Untuk migrasi
+   gunakan port 5432. Sertifikat CA untuk koneksi langsung berasal dari
+   [Supabase](https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt).
+3. Isi `SUPABASE_PUBLISHABLE_KEY` dan `SUPABASE_SECRET_KEY` di server.
+   Gunakan `AKAR_LOCAL_ADMIN=false`. Untuk produksi, isi `AKAR_SITE_URL`
+   dengan origin HTTPS aplikasi.
+4. Atur `AKAR_MIGRATE_TARGET=supabase` untuk menjalankan Prisma CLI terhadap
+   Supabase. Periksa dengan `npx prisma migrate status`. Untuk database yang
+   sudah terisi, langsung jalankan `npm run dev`.
+
+### Impor pertama dari PostgreSQL lokal
+
+`DATABASE_URL` menunjuk ke database sumber lokal, bukan URL Supabase.
+Hentikan penyuntingan, buat cadangan `pg_dump -Fc`, pastikan pendaftaran
+publik Supabase Auth nonaktif, lalu jalankan `npm run db:publish` sekali
+untuk tujuan kosong. Skrip menerapkan migrasi Prisma, menyiapkan bucket
+privat `akar-photos`, menyalin dan memeriksa data. Impor ini khusus satu
+pohon `family` dengan satu pemilik dan tanpa sesi atau undangan tautan aktif.
+
+Untuk database lokal baru, kosongkan variabel Supabase, set
+`AKAR_MIGRATE_TARGET=local`, buat `akar_family` lalu jalankan `npm run db:setup`.
+`AKAR_LOCAL_ADMIN=true` hanya berlaku di localhost dalam mode pengembangan
+tanpa Supabase.
+
+## Penggunaan
+
+- **Nama keluarga**: pindah pohon, ganti nama, lihat statistik dan ulang tahun.
+  Profil dengan tanggal lahir lengkap masuk kalender.
+- **Tambah anggota**: isi nama, lalu pilih kerabat dan jenis hubungan bila ada.
+  Dari kartu, **Tambah kerabat** sudah memilih orang tersebut sebagai acuan.
+  Pilih anggota yang sudah ada untuk menyambung dua cabang. Hubungan anak dan
+  pasangan dicatat terpisah: pilih orang tua kedua saat menambah anak pasangan.
+  Tambahkan relasi angkat/tiri secara eksplisit bila diperlukan. Untuk mengubah
+  hubungan, lepas tautannya dari profil, lalu hubungkan ulang.
+- **Tanggal lahir dan wafat**: pilih tahun dan bulan di atas kalender, lalu
+  pilih tanggal. Gunakan tombol **Hanya tahun** bila tanggal tidak diketahui.
+  Kolom pendidikan menyediakan pilihan jenjang. Untuk nomor HP, pilih negara
+  (default Indonesia) dan masukkan nomor lokal, misalnya `0812 3456 7890`.
+  Nomor disimpan sebagai `+6281234567890`. Kolom ini boleh kosong.
+- **Daftar**: buka profil, cari nama, atau edit tanpa meninggalkan daftar.
+  Gunakan **Lihat di pohon** di profil untuk memusatkan kanvas pada anggota itu.
+- **Pohon**: tarik bidang kosong untuk menjelajah. Gulir atau cubit untuk zoom.
+  Ketuk kartu untuk profil; gunakan `Ctrl/⌘ + K` untuk mencari. Di laptop,
+  admin dapat menyeret kartu atau memakai tombol panah saat kartu fokus.
+  Mode tangan mengunci posisi. Alat paling kanan merapikan posisi otomatis.
+  Undo/redo berlaku untuk 30 perubahan terakhir dalam sesi halaman.
+- **HP**: geser di mana saja untuk menjelajahi pohon, termasuk di atas kartu.
+  Cubit untuk memperbesar atau memperkecil. Gunakan **Muat seluruh pohon**
+  untuk melihat seluruh susunan, atau lipat cabang dan filter generasi.
+- **Cari hubungan**: pilih dua nama. Akar mencari jalur terpendek melalui
+  hubungan yang tercatat. Hubungan kompleks ditampilkan sebagai jalur.
+- **Ekspor**: PNG dan cetak/PDF mengikuti pohon yang ditampilkan. Di HP,
+  buka menu nama keluarga. Cadangan JSON admin mencakup seluruh pohon aktif
+  dan foto unggahan, tanpa akun atau riwayat. Pemulihan mengganti pohon aktif.
+  Cadangan memuat data pribadi; simpan di tempat privat.
+- **Menu akun**: mode gelap, riwayat 100 perubahan terbaru dan kelola akses.
+  Bila dua admin menyimpan revisi berbeda, perubahan yang kedaluwarsa ditolak.
+  Muat ulang sebelum mengulangi perubahan.
+
+## Login email untuk undangan
+
+Di Supabase Auth, nonaktifkan pendaftaran publik dan izinkan URL
+`<AKAR_SITE_URL>/auth/confirm` untuk pengalihan. Email login dan undangan
+mendukung tautan bawaan `{{ .ConfirmationURL }}` maupun tautan khusus
+`{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email`.
+Untuk perubahan email gunakan `type=email_change`.
+Pemilik mengelola undangan lewat **Menu akun → Kelola akses**.
+Alamat email di profil silsilah saja tidak memberikan akses.
+
+## Penyimpanan dan verifikasi
+
+PostgreSQL menyimpan graf, koordinat dan versi tiap pohon sebagai JSONB di
+`Family`. Penulisan revisi dan pencatatan perubahan atomik. Foto unggahan
+berupa WebP di bucket privat `akar-photos`, dengan referensi di `Photo`.
+Dalam mode lokal, berkas disimpan di `Photo.content`. Foto disajikan melalui
+endpoint terautentikasi; batas masukan 8 MB, JPG/PNG/WebP. Foto yang
+dilepas tetap disimpan agar undo dapat mengembalikannya.
+
+```sh
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npm start
+```
