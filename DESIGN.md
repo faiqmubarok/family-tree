@@ -97,9 +97,9 @@ Palet terang memadukan putih dan abu kehijauan agar warna foto tetap menonjol.
 
 ### Neutral
 - **Kabut** (`canvas`, `dots`) di belakang kartu putih. **Tinta** (`foreground`) untuk nama, abu gelap (`muted-foreground`) untuk tahun, dan abu hijau (`wire`) untuk garis keluarga.
-- Mode gelap memakai token `.dark` di `app/globals.css`: kanvas hijau pekat, kartu lebih terang, teks pucat dan aksen daun terang.
+- Mode gelap **Graphite + Soft Emerald** memakai kanvas `#141416`, bilah atas `#202023`, kartu `#303034` dan garis keluarga `#7a7a85`. Nama `#f5f5f6` dan tahun `#c0c0ca` terbaca di atas kartu. Inisial dan latar saat ditunjuk memakai abu netral. Hijau `#72d6ac` menandai tindakan utama, fokus, pilihan, label “Anda” dan jalur hubungan.
 
-**The Jejak Hijau Rule.** Saat dua kerabat dihubungkan, tebalkan jalurnya dari 2,2 menjadi 3,5 px dan redupkan kartu di luar jalur ke opasitas 58%.
+**The Jejak Hijau Rule.** Saat dua kerabat dihubungkan, tebalkan jalurnya dari 2,2 menjadi 3,5 px. Di luar jalur, mode terang meredupkan seluruh kartu ke opasitas 58%. Mode gelap meredupkan potret ke 55% dan memakai warna khusus untuk kartu (`#222225`), nama (`#b8b8c0`) serta tahun (`#a0a0a9`) agar teks tetap terbaca.
 
 ## Typography
 
