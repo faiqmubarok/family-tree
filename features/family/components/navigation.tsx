@@ -3,7 +3,7 @@ import { useTheme } from "next-themes"
 import { signOut } from "@/features/access/api/auth"
 import { Brand } from "@/components/brand"
 import {
-  CalendarDays, Check, ChevronDown, DatabaseBackup, Download, FileImage, FileUp, History,
+  ArrowLeft, CalendarDays, Check, ChevronDown, DatabaseBackup, Download, FileImage, FileUp, GitBranch, History,
   Layers, List, LogOut, Moon, Network, Pencil, Plus, Printer, Route, Search, Shield, Sun,
   UserRound, Mail, X,
 } from "lucide-react"
@@ -20,7 +20,7 @@ import { Portrait } from "./portrait"
 import type { Person, Tree } from "../data/family-validation"
 import { roleLabels, type Account } from "@/features/access/data/access-validation"
 
-export type Panel = "profile" | "add" | "edit" | "connection" | "rename" | "history" | "access" | "stats" | "restore" | "email"
+export type Panel = "profile" | "add" | "edit" | "connection" | "rename" | "history" | "access" | "stats" | "restore" | "email" | "branches"
 
 function MemberSearch({ people, go }: { people: Person[]; go: (id: string) => void }) {
   const ref = useRef<HTMLInputElement>(null)
@@ -140,19 +140,33 @@ export function Header({ tree, account, mine, show, go, download, list }: Header
 type ViewsProps = {
   list: boolean; change: (list: boolean) => void; depth: number; levels: number
   filter: (depth: number) => void; connect: () => void
+  branches: boolean; branch?: string; pick: () => void; back: () => void; clear: () => void
+  route?: string; closeRoute: () => void
 }
-export function Views({ list, change, depth, levels, filter, connect }: ViewsProps) {
+export function Views({ list, change, depth, levels, filter, connect, branches, branch, pick, back, clear, route, closeRoute }: ViewsProps) {
   return <div className="views">
     <ToggleGroup className="dock" value={[list ? "list" : "tree"]} spacing={1}
       onValueChange={v => { if (v.length) change(v[0] === "list") }} aria-label="Tampilan">
       <ToggleGroupItem value="tree" aria-label="Pohon"><Network />Pohon</ToggleGroupItem>
       <ToggleGroupItem value="list" aria-label="Daftar"><List />Daftar</ToggleGroupItem>
     </ToggleGroup>
-    {!list && levels > 0 && <Menu>
-      <Trigger className="filter dock" aria-label="Filter generasi">
+    {!list && route && <div className="dock path-note"><span className="truncate" title={route}>{route}</span>
+      <Button variant="ghost" size="icon" aria-label="Tutup jalur" onClick={closeRoute}><X /></Button>
+    </div>}
+    {!list && !route && branches && !branch && <button className="branch-filter dock" onClick={pick} aria-label="Pilih cabang keluarga">
+      <GitBranch />Semua cabang<ChevronDown />
+    </button>}
+    {!list && !route && branch && <nav aria-label="Cabang aktif" className="branch-trail dock">
+      <Button variant="ghost" size="icon" aria-label="Kembali ke tampilan sebelumnya" onClick={back}><ArrowLeft /></Button>
+      <button type="button" className="truncate" title={branch} onClick={pick}>{branch}</button>
+      <Button variant="ghost" size="icon" aria-label="Lihat seluruh keluarga" title="Lihat seluruh keluarga" onClick={clear}><X /></Button>
+    </nav>}
+    {!list && !route && levels > 0 && <Menu>
+      <Trigger className="filter dock" aria-label="Filter generasi dan cabang">
         <Layers /><span>{depth ? `${depth} generasi` : "Semua generasi"}</span><ChevronDown />
       </Trigger>
       <Content align="start"><Group>
+        {branches && <Item className="mobile-branch" onClick={pick}><GitBranch />Pilih cabang keluarga</Item>}
         <Item onClick={() => filter(0)}>Semua generasi{!depth && <Check />}</Item>
         {Array.from({ length: levels - 1 }, (_, i) => <Item key={i} onClick={() => filter(i + 1)}>
           {i + 1} generasi{depth === i + 1 && <Check />}</Item>)}

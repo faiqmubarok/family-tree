@@ -51,13 +51,18 @@ tanpa Supabase.
   pasangan dicatat terpisah: pilih orang tua kedua saat menambah anak pasangan.
   Tambahkan relasi angkat/tiri secara eksplisit bila diperlukan. Untuk mengubah
   hubungan, lepas tautannya dari profil, lalu hubungkan ulang.
+- **Foto profil**: pilih JPG, PNG atau WebP maksimal 2 MB. Periksa pratinjau
+  persegi, lalu pilih **Atur foto** untuk memperbesar dan menggeser foto.
+  Lingkaran menunjukkan area yang terlihat di pohon. **Terapkan** memperbarui
+  pratinjau; foto baru diunggah saat anggota atau profil disimpan. Selama
+  mengedit, pilih **Kembalikan foto awal** untuk membatalkan perubahan foto.
 - **Tanggal lahir dan wafat**: pilih tahun dan bulan di atas kalender, lalu
   pilih tanggal. Gunakan tombol **Hanya tahun** bila tanggal tidak diketahui.
   Kolom pendidikan menyediakan pilihan jenjang. Untuk nomor HP, pilih negara
   (default Indonesia) dan masukkan nomor lokal, misalnya `0812 3456 7890`.
   Nomor disimpan sebagai `+6281234567890`. Kolom ini boleh kosong.
 - **Daftar**: buka profil, cari nama, atau edit tanpa meninggalkan daftar.
-  Gunakan **Lihat di pohon** di profil untuk memusatkan kanvas pada anggota itu.
+  Gunakan **Opsi profil → Lihat di pohon** untuk memusatkan kanvas pada anggota itu.
 - **Pohon**: tarik bidang kosong untuk menjelajah. Gulir atau cubit untuk zoom.
   Ketuk kartu untuk profil; gunakan `Ctrl/⌘ + K` untuk mencari. Di laptop,
   admin dapat menyeret kartu atau memakai tombol panah saat kartu fokus.
@@ -66,8 +71,20 @@ tanpa Supabase.
 - **HP**: geser di mana saja untuk menjelajahi pohon, termasuk di atas kartu.
   Cubit untuk memperbesar atau memperkecil. Gunakan **Muat seluruh pohon**
   untuk melihat seluruh susunan, atau lipat cabang dan filter generasi.
-- **Cari hubungan**: pilih dua nama. Aplikasi mencari jalur terpendek melalui
-  hubungan yang tercatat. Hubungan kompleks ditampilkan sebagai jalur.
+- **Fokus cabang keluarga**: pohon dibuka dengan semua generasi. Pilih
+  **Semua cabang** di laptop, menu filter di HP, atau buka profil orang tua.
+  Pilih keturunan satu orang atau anak bersama satu pasangan. Pasangan anak
+  ikut terlihat tanpa membawa keluarga asalnya. Filter generasi dihitung dari
+  akar cabang. Panah kembali memulihkan posisi, zoom dan lipatan sebelumnya.
+  Tombol × menampilkan seluruh keluarga. Penataan posisi hanya tersedia pada
+  pohon lengkap. Pencarian dan Daftar tetap mencakup seluruh keluarga.
+- **Cari hubungan**: pilih dua nama. Hasil menjelaskan siapa anggota kedua bagi
+  anggota pertama. Gunakan **Tukar posisi** untuk melihat arah sebaliknya.
+  **Lihat jalur di pohon** menyorot anggota yang menghubungkan keduanya.
+  Aplikasi mengutamakan relasi langsung, lalu leluhur kandung bersama terdekat,
+  kemudian jalur lain yang tercatat. Profil kerabat otomatis menunjukkan
+  hubungan dengan Anda jika akun terhubung ke profil. **Lihat hubungan** akan
+  keluar dari fokus cabang bila jalur melewati anggota di luar cabang.
 - **Ekspor**: PNG dan cetak/PDF mengikuti pohon yang ditampilkan. Di HP,
   buka menu nama keluarga. Cadangan JSON admin mencakup seluruh pohon aktif
   dan foto unggahan, tanpa akun atau riwayat. Pemulihan mengganti pohon aktif.
@@ -89,6 +106,13 @@ mendukung tautan bawaan `{{ .ConfirmationURL }}` maupun tautan khusus
 Untuk perubahan email gunakan `type=email_change`.
 Pemilik mengelola undangan lewat **Menu akun → Kelola akses**.
 
+Untuk WhatsApp, pilih profil lalu **Opsi profil → Undangan & akses → Buat tautan pribadi →
+Bagikan via WhatsApp**. Penerima membuka tautan lengkap `/undangan#…` dalam
+48 jam, memilih dan memeriksa email sendiri, lalu membuka tautan aktivasi di
+email. Membuka halaman saja belum memakai undangan. Membuat undangan lain
+untuk profil yang sama menggantikan undangan sebelumnya. **Salin tautan profil**
+hanya untuk orang yang sudah punya akses.
+
 Setelah logo tersedia di `https://satukeluarga.web.id/brand.png`, buka `supabase/email-preview.html` di
 browser. Pilih **Magic Link**, **Invite user**, atau **Change Email Address**.
 Salin subjek dan HTML ke template yang sama di **Supabase → Authentication →
@@ -103,7 +127,8 @@ PostgreSQL menyimpan graf, koordinat dan versi tiap pohon sebagai JSONB di
 `Family`. Penulisan revisi dan pencatatan perubahan atomik. Foto unggahan
 berupa WebP di bucket privat `akar-photos`, dengan referensi di `Photo`.
 Dalam mode lokal, berkas disimpan di `Photo.content`. Foto disajikan melalui
-endpoint terautentikasi; batas masukan 8 MB, JPG/PNG/WebP. Foto yang
+endpoint terautentikasi; batas masukan 2 MB, JPG/PNG/WebP. Server mengubah
+foto menjadi WebP 512 × 512 piksel sebelum menyimpannya. Foto yang
 dilepas tetap disimpan agar undo dapat mengembalikannya.
 
 ```sh

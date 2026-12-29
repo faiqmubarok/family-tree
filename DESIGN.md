@@ -128,16 +128,21 @@ Garis berada di bawah kartu. Bayangan tipis memisahkan kertas dari titik dan men
 
 ## Shapes
 
-Potret berbentuk lingkaran: 40 px di daftar, 74 px pada kartu, 104 px di profil. Sudut membulat mengikuti ukuran bidang: 8 px untuk alat ikon, 10 px untuk tombol, 13 px untuk bilah alat, 16 px untuk kartu dan 20 px untuk panel. Garis anak berbelok dengan radius hingga 14 px.
+Potret berbentuk lingkaran: 40 px di daftar, 74 px pada kartu, 88 px di profil (76 px di HP). Sudut membulat mengikuti ukuran bidang: 8 px untuk alat ikon, 10 px untuk tombol, 13 px untuk bilah alat, 16 px untuk kartu dan 20 px untuk panel. Garis anak berbelok dengan radius hingga 14 px.
 
 ## Components
 
 - **Kartu anggota.** Ketuk untuk membuka profil. Foto memenuhi lingkaran; bila tidak tersedia, tampilkan hingga dua inisial. Saat ditunjuk atau dipilih, kartu mendapat bingkai hijau 2,5 px. Label “Anda” tetap melekat pada profil sendiri saat pilihan berpindah.
 - **Sambungan.** Hati utuh menandai pasangan, hati retak menandai mantan pasangan. Garis anak kandung utuh; anak angkat dan tiri memakai putus-putus 6/6 px. Tombol lipat di bawah simpul menampilkan jumlah cabang anak saat tertutup.
 - **Bilah alat.** Tampilan Pohon/Daftar memakai latar mint saat aktif. Alat pilih/geser memakai hijau penuh. Alat admin yang belum tersedia beropasitas 42%.
+- **Fokus cabang.** Pemilih cabang berdampingan dengan filter generasi. Pada lebar ≤970 px, pilihan cabang masuk ke menu filter. Saat fokus, nama cabang diapit tombol kembali dan keluar; tampilan sementara mengikuti tata letak otomatis.
+- **Hubungan.** Dialog menampilkan potret di kedua pemilih dan tombol tukar di samping label kedua. Hasil menjelaskan hubungan anggota kedua terhadap anggota pertama. Jalur nama hanya tampil di pohon, dengan nama hubungan menggantikan filter.
+- **Undangan pribadi.** Sapaan muncul setelah tautan diperiksa. Penerima memeriksa kembali alamat email sebelum mengirim tautan aktivasi.
 - **Tombol.** Simpan memakai hijau penuh, Edit memakai garis tepi dan ikon zoom tanpa latar. Saat ditunjuk, hijau menjadi 80% atau latar netral muncul. Tombol Hapus pada konfirmasi memakai merah transparan. Fokus papan ketik memakai garis 3 px berjarak 3 px.
 - **Pencarian dan formulir.** Saat fokus, kolom pencarian berubah dari warna kanvas ke warna kartu dengan tepi hijau. Hasil terpilih berlatar abu muda. Isian formulir memakai tepi 1 px, cincin hijau saat fokus dan merah saat salah.
 - **Panel profil.** Di laptop, panel selebar maksimal 450 px menepi ke kanan dengan jarak 12 px. Di HP, panel bawah setinggi maksimal 85dvh menyisakan ruang aman untuk gestur.
+- **Identitas anggota.** Nama, tahun dan hubungan dengan pengguna rata kiri di sebelah potret. Tambah kerabat dan Edit bersebelahan. Baris fokus cabang memuat jumlah anggota bila tersedia. Menu Opsi profil memuat tindakan lainnya sesuai hak akses.
+- **Foto profil.** Pratinjau persegi berdampingan dengan tombol pengaturan, penggantian dan penghapusan. Lingkaran di editor menandai potongan yang akan terlihat di kanvas. Pada layar mendatar yang pendek, alat pengaturan berada di samping bingkai.
 
 ## Do's and Don'ts
 

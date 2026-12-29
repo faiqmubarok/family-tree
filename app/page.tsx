@@ -5,7 +5,7 @@ import Welcome from "@/features/access/components/welcome"
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const [account, params] = await Promise.all([getAccount(true), searchParams])
-  if (!account || params.status === "pending") return <Welcome status={params.status} />
+  if (!account || params.status === "pending" || params.status === "confirm") return <Welcome status={params.status} />
   const initial = await readFamily("family")
   return <Family account={account} initial={initial} id="family" focus={params.anggota} />
 }

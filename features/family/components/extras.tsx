@@ -1,11 +1,13 @@
-import { useState } from "react"
+import { useMemo, useState } from "react"
+import { ArrowUpDown, Route } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Separator } from "@/components/ui/separator"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import type { FamilyId, Tree } from "../data/family-validation"
 import { useHistory } from "../api/use-family"
-import { connection } from "../services/graph"
+import { explainConnection } from "../services/graph"
 import { displayDate } from "../services/dates"
 import { restoreTree } from "../services/export"
 import { PersonSelect } from "./choice"
@@ -13,14 +15,22 @@ import { PersonSelect } from "./choice"
 export function Connection({ tree, start, show }: { tree: Tree; start?: string; show: (ids: string[], title: string) => void }) {
   const [a, setA] = useState(start ?? "")
   const [b, setB] = useState("")
-  const result = a && b ? connection(tree, a, b) : null
-  return <FieldGroup>
-    <PersonSelect title="Anggota pertama" people={tree.people} value={a} onChange={v => { setA(v); if (v === b) setB("") }} />
-    <PersonSelect title="Anggota kedua" people={tree.people.filter(p => p.id !== a)} value={b} onChange={setB} />
-    {result ? <><strong>{result.title}</strong>
-      <p>{result.ids.map(id => tree.people.find(p => p.id === id)?.name).join(" → ")}</p>
-      <Button onClick={() => show(result.ids, result.title)}>Lihat jalur di pohon</Button>
-    </> : a && b ? <p>Kedua anggota belum terhubung.</p> : <p>Pilih dua anggota untuk menelusuri hubungan mereka.</p>}
+  const result = useMemo(() => a && b ? explainConnection(tree, a, b) : null, [tree, a, b])
+  const others = useMemo(() => tree.people.filter(p => p.id !== a), [tree, a])
+  return <FieldGroup className="connection">
+    <PersonSelect portrait title="Anggota pertama" people={tree.people} value={a} onChange={v => { setA(v); if (v === b) setB("") }} />
+    <PersonSelect portrait title="Anggota kedua" people={others} value={b} onChange={setB}
+      action={<Button variant="ghost" disabled={!a || !b} onClick={() => { setA(b); setB(a) }}>
+        <ArrowUpDown data-icon="inline-start" />Tukar posisi
+      </Button>} />
+    <Separator />
+    <div className="relationship" role="status" aria-atomic="true">
+      {result ? <>
+        <strong>{result.title}</strong>
+        <p>{result.description} {result.detail}</p>
+      </> : <p>{a && b ? "Kedua anggota belum terhubung." : "Pilih dua anggota untuk melihat hubungan mereka."}</p>}
+    </div>
+    {result && <Button onClick={() => show(result.ids, result.title)}><Route data-icon="inline-start" />Lihat jalur di pohon</Button>}
   </FieldGroup>
 }
 

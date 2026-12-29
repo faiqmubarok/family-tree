@@ -21,7 +21,8 @@ export default memo(function Branches({ tree, plan, points, path, toggle }: Prop
     const point = points.get(id)!
     return { x: point.x + card.width / 2, y: point.y + card.height / 2 }
   }
-  const onPath = (r: Relation) => path.includes(r.from) && path.includes(r.to)
+  const next = new Map(path.map((id, i) => [id, path[i + 1]]))
+  const onPath = (r: Relation) => next.get(r.from) === r.to || next.get(r.to) === r.from
   const parents = new Map<string, Relation[]>()
   for (const r of tree.relations) {
     if (!points.has(r.from) || !points.has(r.to)) continue

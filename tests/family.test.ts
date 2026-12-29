@@ -74,7 +74,7 @@ test("Beberapa pasangan, anak angkat dan orang tua tunggal tetap menghasilkan sa
   assert.equal(connection(tree, "14", "5")?.title, "Ayah tiri")
 })
 
-test("500 anggota: semua tersedia lewat pencarian, tiga generasi awal saja untuk kanvas", () => {
+test("500 anggota: semua generasi terlihat sampai pengguna memilih filter tiga generasi", () => {
   const large: Tree = { title: "Uji", people: [], relations: [] }
   for (let i = 1; i <= 500; i++) {
     large.people.push({ ...blank, id: `${i}`, name: `Anggota ${i}` })
@@ -82,6 +82,7 @@ test("500 anggota: semua tersedia lewat pencarian, tiga generasi awal saja untuk
   }
   const plan = arrange(treeSchema.parse(large))
   assert.equal(plan.positions.size, 500)
+  assert.equal(visibleBranches(plan, new Set(), 0).size, 0)
   assert.equal(visibleBranches(plan, new Set(), 3).size, 493)
   assert.equal(connection(large,"1","500")?.ids.length, 9)
 })

@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import {
   Background, BackgroundVariant, MiniMap, ReactFlow, useReactFlow, ViewportPortal,
-  type Node, type NodeProps, type ReactFlowInstance,
+  type Node, type NodeProps, type ReactFlowInstance, type Viewport,
 } from "@xyflow/react"
 import { Hand, Maximize, Minus, MousePointer2, Plus, Redo2, Undo2, Workflow } from "lucide-react"
 import { toast } from "sonner"
@@ -31,25 +31,26 @@ export const duration = () => matchMedia("(prefers-reduced-motion: reduce)").mat
 type Props = {
   tree: Tree; admin: boolean; mine?: string; plan: Plan; depth: number; path: string[]
   focus?: string; focusTick: number; selected?: string; active: boolean
-  open: (id: string) => void; expand: () => void
-  save: (tree: Tree, summary: string) => Promise<boolean>
+  open: (id: string) => void; viewport?: Viewport
+  folded: Set<string>; fold: (next: Set<string>, expand?: boolean) => void
+  save?: (tree: Tree, summary: string) => Promise<boolean>
   undo?: () => void; redo?: () => void; pending: boolean
 }
 
 function viewFor(flow: ReactFlowInstance<ProfileNode>, nodes: ProfileNode[], width: number, height: number, initial = false) {
   const { x, y, width: w, height: h } = flow.getNodesBounds(nodes)
   const mobile = width <= 700
-  const top = mobile ? 90 : width < 1320 ? 88 : 68
+  const top = width <= 970 ? 136 : 88
   const bottom = mobile ? 100 : width < 801 ? 95 : 134
   const available = Math.min((width - (mobile ? 28 : 112)) / w, (height - bottom - top) / h)
-  const readable = mobile ? Math.max(0.62, Math.min(0.82, (width - 22) / (3 * card.width + 68))) : 0.49
+  const readable = mobile ? Math.max(0.62, Math.min(0.82, (width - 22) / (3 * card.width + 68))) : 0.75
   const zoom = Math.max(initial ? readable : 0.04, Math.min(available, 1.08))
   let centerX = x + w / 2, centerY = y + h / 2
-  if (mobile && initial && zoom > available) {
+  if (initial && zoom > available) {
     // Buka di sekitar anggota sendiri, tanpa memotong pohon atau membatasi geseran.
-    const start = nodes.find(n => n.data.mine) ?? nodes[0]
-    if (w * zoom > width - 28) centerX = start.position.x + card.width / 2
-    if (h * zoom > height - top - bottom) centerY = start.position.y + card.height / 2
+    const start = nodes.find(n => n.data.mine)
+    if (start && w * zoom > width - 28) centerX = start.position.x + card.width / 2
+    if (h * zoom > height - top - bottom) centerY = start ? start.position.y + card.height / 2 : y + (height - top - bottom) / (2 * zoom)
   }
   return { x: width / 2 - centerX * zoom, y: (height + top - bottom) / 2 - centerY * zoom, zoom }
 }
@@ -61,14 +62,13 @@ function smallScreen(listener: () => void) {
 }
 
 export default memo(function Canvas({ tree, admin, plan, mine, selected, path, depth, focus, focusTick, open,
-  save, undo, redo, pending, expand, active }: Props) {
+  save, undo, redo, pending, folded, fold, active, viewport }: Props) {
   const flow = useReactFlow<ProfileNode>()
   const frame = useRef<HTMLDivElement>(null)
   const mobile = useSyncExternalStore(smallScreen, () => matchMedia("(max-width: 700px)").matches, () => false)
   const [hand, setHand] = useState(false)
   const canMoveCard = active && admin && !mobile && !hand && !pending
   const [zoom, setZoom] = useState(1)
-  const [folded, setFolded] = useState(new Set<string>())
   const [drag, setDrag] = useState<{ id: string; position: Point }>()
   const [layout, setLayout] = useState<{ plan: Plan; positions: Map<string, Point> }>()
   const [ready, setReady] = useState(false)
@@ -94,6 +94,7 @@ export default memo(function Canvas({ tree, admin, plan, mine, selected, path, d
   const { nodes, points } = useMemo(() => {
     const points = new Map<string, Point>()
     const nodes: ProfileNode[] = []
+    const highlighted = new Set(path)
     for (const person of tree.people) {
       const id = person.id
       if (hidden.has(id)) continue
@@ -101,8 +102,8 @@ export default memo(function Canvas({ tree, admin, plan, mine, selected, path, d
       points.set(id, position)
       nodes.push({ id, position, type: "person", ...card,
         ariaLabel: `Profil ${person.name}, ${years(person)}`,
-        data: { person, mine: id === mine, highlight: path.includes(id),
-          dim: !!path.length && !path.includes(id) },
+        data: { person, mine: id === mine, highlight: highlighted.has(id),
+          dim: !!path.length && !highlighted.has(id) },
       })
     }
     return { nodes, points }
@@ -122,26 +123,24 @@ export default memo(function Canvas({ tree, admin, plan, mine, selected, path, d
   const lastFocus = useRef(-1)
   useEffect(() => {
     if (!active || !ready || lastFocus.current === focusTick) return
-    if ((focus && !points.has(focus) && plan.groups.has(focus)) || path.some(id => hidden.has(id))) {
-      const schedule = requestAnimationFrame(() => setFolded(new Set()))
-      return () => cancelAnimationFrame(schedule)
-    }
     const target = focus && points.get(focus)
     const raf = requestAnimationFrame(() => {
       lastFocus.current = focusTick
-      if (!target && focusTick > 0) {
-        setFolded(new Set())
+      if (viewport) {
+        setMoved(true)
+        void flow.setViewport(viewport, { duration: duration() })
+      } else if (!target && focusTick > 0) {
         setMoved(false)
       }
       if (target) {
         setMoved(true)
         if (path.length && frame.current) {
-          void flow.setViewport(viewFor(flow, nodes.filter(n => path.includes(n.id)), frame.current.clientWidth, frame.current.clientHeight), { duration: duration() })
+          void flow.setViewport(viewFor(flow, nodes.filter(n => n.data.highlight), frame.current.clientWidth, frame.current.clientHeight), { duration: duration() })
         } else void flow.setCenter(target.x + card.width/2, target.y + card.height/2, { zoom: 1, duration: duration() })
       }
     })
     return () => cancelAnimationFrame(raf)
-  }, [focusTick, ready, focus, active, nodes, plan, path, points, flow, hidden])
+  }, [focusTick, ready, focus, active, nodes, path, points, flow, viewport])
   useEffect(() => {
     const el = frame.current
     if (!active || !ready || !el || moved) return
@@ -161,22 +160,22 @@ export default memo(function Canvas({ tree, admin, plan, mine, selected, path, d
       next.delete(id)
       if (depth === unit.depth + 1) {
         for (const other of plan.units) if (other.depth === unit.depth && other !== unit) next.add(other.id)
-        expand()
       }
     } else next.add(id)
     setMoved(false)
-    setFolded(next)
-  }, [depth, expand, folded, hidden, plan])
+    fold(next, depth === unit.depth + 1)
+  }, [depth, fold, folded, hidden, plan])
   function move(id: string, position: Point) {
+    if (!save) return
     setMoved(true)
     void save({ ...tree, people: tree.people.map(p => p.id === id ? { ...p, position } : p) },
       "Ubah posisi kartu").finally(() => setDrag(undefined))
   }
   async function reset() {
+    if (!save) return
     const people = tree.people.map(p => ({ ...p, position: undefined }))
     if (tree.people.some(p => p.position) && !await save({ ...tree, people }, "Rapikan silsilah")) return
-    setFolded(new Set())
-    expand()
+    fold(new Set(), true)
     setMoved(false)
     toast.success("Silsilah dirapikan")
   }

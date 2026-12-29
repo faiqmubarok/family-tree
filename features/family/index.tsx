@@ -3,7 +3,7 @@
 import { useCallback, useDeferredValue, useMemo, useRef, useState } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { ReactFlowProvider, useReactFlow } from "@xyflow/react"
-import { Plus, X } from "lucide-react"
+import { Plus } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
@@ -14,6 +14,8 @@ import type { FamilyId, Snapshot, Tree } from "./data/family-validation"
 import type { Account } from "@/features/access/data/access-validation"
 import { useFamily, request } from "./api/use-family"
 import { arrange } from "./services/layout"
+import { useBranches } from "./hooks/use-branches"
+import BranchPicker from "./components/branch-picker"
 import { exportTree } from "./services/export"
 import { Header, Views, type Panel } from "./components/navigation"
 import Directory from "./components/directory"
@@ -26,6 +28,7 @@ import EmailForm from "@/features/access/components/email-form"
 
 type Props = { id: FamilyId; account: Account; initial: Snapshot; focus?: string }
 const titles: Record<Panel, string> = {
+  branches: "Fokus cabang keluarga",
   profile: "Profil anggota", add: "Tambah anggota", edit: "Edit anggota", connection: "Cari hubungan",
   rename: "Ubah nama keluarga", history: "Riwayat perubahan", access: "Kelola akses",
   stats: "Ringkasan keluarga", restore: "Pulihkan cadangan", email: "Ganti email masuk",
@@ -42,21 +45,29 @@ function Workspace({ account, id, initial, focus }: Props) {
   const dialog = useRef<HTMLDivElement>(null)
   const [anchor, setAnchor] = useState("")
   const [list, setList] = useState(false)
-  const [depth, setDepth] = useState(!focus && tree.people.length > 80 ? 3 : 0)
+  const branches = useBranches(tree, focus)
+  const { branch, plan, depth, levels, target, folded, fold } = branches
   const [route, setRoute] = useState<{ ids: string[]; title: string }>()
-  const [target, setTarget] = useState<{ id?: string; tick: number }>({ id: focus, tick: 0 })
-  const plan = useMemo(() => arrange(tree), [tree])
-  const levels = Math.max(0, ...plan.units.map(u => u.depth + 1))
+  const totalLevels = useMemo(() => !branch ? levels : Math.max(0, ...arrange(tree).units.map(u => u.depth + 1)), [branch, tree, levels])
   const person = tree.people.find(p => p.id === picked)
   const ownProfile = !!person && person.id === account.personId && !person.deceased
   const canEdit = account.admin || ownProfile
   const show = useCallback((p: Panel) => { setAnchor(""); setPanel(p) }, [])
   const open = useCallback((key: string) => { setPicked(key); show("profile") }, [show])
-  const expand = useCallback(() => setDepth(0), [])
-  function locate(key: string) {
-    setDepth(0)
+  function chooseBranch(id: string) {
+    setPanel(null)
+    setRoute(undefined)
     setList(false)
-    setTarget(t => ({ id: key, tick: t.tick + 1 }))
+    branches.choose(id)
+  }
+  function locate(key: string, path?: string[]) {
+    setList(false)
+    branches.locate(key, path)
+  }
+  function showRoute(ids: string[], title: string) {
+    setPanel(null)
+    setRoute({ ids, title })
+    locate(ids[0], ids)
   }
   function go(key: string) {
     if (!list) {
@@ -71,7 +82,7 @@ function Workspace({ account, id, initial, focus }: Props) {
     setRoute(undefined)
     if (key) {
       setPicked(key)
-      if (!list && panel !== "edit") locate(key)
+      if (!list && panel !== "edit") branches.locate(key, [key], next)
     }
     toast.success("Perubahan tersimpan")
   }
@@ -85,9 +96,11 @@ function Workspace({ account, id, initial, focus }: Props) {
   return <main className="workspace">
     <Header {...{ tree, account, mine, list, show, go, download }} />
     <section className="stage" aria-label="Silsilah keluarga">
-      <Views {...{ list, change: setList, depth, levels }} filter={level => {
-        setTarget(t => ({ tick: t.tick + 1 })); setRoute(undefined); setDepth(level)
-      }} connect={() => show("connection")} />
+      <Views {...{ list, change: setList, depth, levels }} branches={branches.index.choices.size > 0}
+        route={route?.title} closeRoute={() => setRoute(undefined)}
+        branch={branch?.label} pick={() => show("branches")} back={() => chooseBranch(branches.previous)}
+        clear={() => chooseBranch("")} filter={level => { setRoute(undefined); branches.filter(level) }}
+        connect={() => show("connection")} />
       {tree.people.length === 0 ? <Empty>
         <EmptyHeader><EmptyTitle>Pohon keluarga masih kosong</EmptyTitle>
           <EmptyDescription>{account.admin ? "Mulai dari diri sendiri atau kerabat yang paling Anda kenal." : "Admin belum menambahkan anggota."}</EmptyDescription>
@@ -97,19 +110,20 @@ function Workspace({ account, id, initial, focus }: Props) {
         {redo && <Button variant="outline" onClick={redo}>Ulangi</Button>}
       </Empty> : <>
         <div className="map-wrap" hidden={list} inert={list}>
-          <Canvas {...{ tree, plan, depth, open, save, undo, redo, pending }} admin={account.admin}
-            path={route?.ids ?? noPath} mine={mine?.id} selected={selected} expand={expand}
-            focus={target.id} focusTick={target.tick} active={!list} />
-          {route && <div className="dock path-note">{route.title}
-            <Button variant="ghost" size="icon" aria-label="Tutup jalur" onClick={() => setRoute(undefined)}><X /></Button></div>}
+          <Canvas {...{ plan, depth, open, undo, redo, pending, folded, fold }} tree={branches.visible}
+            admin={account.admin && !branch} save={branch ? undefined : save}
+            path={route?.ids ?? noPath} mine={mine?.id} selected={selected}
+            focus={target.id} focusTick={target.tick} viewport={target.viewport} active={!list} />
         </div>
         {list && <Directory people={tree.people} open={open} />}
       </>}
     </section>
     <Dialog open={!!panel} onOpenChange={v => { if (!v) setPanel(null) }}>
       {panel && <DialogContent ref={dialog} initialFocus={dialog} className={["profile","add","edit","access"].includes(panel) ? "drawer" : "popup"}>
-        <DialogTitle>{panel === "edit" && !account.admin ? "Edit profil saya" : titles[panel]}</DialogTitle>
+        {panel !== "profile" && <DialogTitle>{panel === "edit" && !account.admin ? "Edit profil saya" : titles[panel]}</DialogTitle>}
         {panel === "profile" && person && <Profile key={person.id} {...{ tree, person, go, commit }}
+          mine={mine} showRoute={showRoute} branches={branches.index} chooseBranch={chooseBranch}
+          pickBranch={() => { setAnchor(person.id); setPanel("branches") }}
           access={account.admin && person.id !== mine?.id && !person.deceased ? () => { setAnchor(person.id); setPanel("access") } : undefined}
           locate={list ? () => { setPanel(null); setRoute(undefined); locate(person.id) } : undefined}
           admin={account.admin} edit={canEdit ? () => show("edit") : undefined}
@@ -121,9 +135,9 @@ function Workspace({ account, id, initial, focus }: Props) {
             setPanel("profile")
             toast.success("Profil Anda tersimpan")
           }} />}
-        {panel === "connection" && <Connection tree={tree} start={person?.id} show={(ids, title) => {
-          setPanel(null); setRoute({ ids, title }); locate(ids[0])
-        }} />}
+        {panel === "branches" && <BranchPicker tree={tree} index={branches.index} current={branch?.id ?? ""}
+          parent={anchor} choose={chooseBranch} />}
+        {panel === "connection" && <Connection tree={tree} start={person?.id} show={showRoute} />}
         {panel === "rename" && <form onSubmit={e => {
           e.preventDefault()
           void commit({ ...tree, title: String(new FormData(e.currentTarget).get("title")) }, "Ubah nama keluarga")
@@ -133,7 +147,7 @@ function Workspace({ account, id, initial, focus }: Props) {
         {panel === "history" && <History id={id} />}
         {panel === "access" && account.admin && <Access account={account} people={tree.people} initial={anchor} />}
         {panel === "email" && <EmailForm current={account.email} />}
-        {panel === "stats" && <Stats tree={tree} levels={levels} />}
+        {panel === "stats" && <Stats tree={tree} levels={totalLevels} />}
         {panel === "restore" && <Restore id={id} commit={commit} />}
       </DialogContent>}
     </Dialog>

@@ -25,7 +25,7 @@ export default function Access({ account, people, initial }: { account: Account;
   const person = people.find(p => p.id === id)
   const entries = new Map(query.data?.map(m => [m.personId, m]))
   const member = entries.get(id)
-  const url = link?.personId === id && !member?.email ? link.url : ""
+  const url = link?.personId === id && member && !member.email ? link.url : ""
   const recovery = member?.active && (confirm?.action === "invite" || confirm?.action === "link")
   const owner = account.role === "OWNER"
   const editable = id !== account.personId && (!member || member.role === "VIEWER")
@@ -86,7 +86,7 @@ export default function Access({ account, people, initial }: { account: Account;
         {confirm ? <div className="confirm">
           <p>{confirm.action === "transfer" ? `Alihkan kepemilikan ke ${person.name}? Anda akan menjadi admin.`
             : confirm.action === "role" ? `Jadikan ${person.name} ${roleLabels[confirm.role]}?`
-            : `Akses dan sesi lama ${person.name} akan dicabut. ${confirm.action === "invite" ? `Kirim undangan ke ${confirm.email}?` : confirm.action === "link" ? "Buat tautan baru?" : "Lanjutkan?"}`}</p>
+            : `${member?.active ? `Akses dan sesi lama ${person.name} akan dicabut.` : "Undangan sebelumnya tidak akan berlaku lagi."} ${confirm.action === "invite" ? `Kirim undangan ke ${confirm.email}?` : confirm.action === "link" ? "Buat tautan baru?" : "Lanjutkan?"}`}</p>
           {recovery && <Field orientation="horizontal" className="mt-3">
             <Checkbox id="identity" checked={verified} onCheckedChange={setVerified} />
             <FieldLabel htmlFor="identity">Saya sudah memastikan identitas {person.name} secara langsung atau lewat telepon.</FieldLabel>
@@ -106,12 +106,30 @@ export default function Access({ account, people, initial }: { account: Account;
           {owner && member?.role === "ADMIN" && !account.local &&
             <Button variant="outline" onClick={() => request({ action: "transfer", personId: id })}>Alihkan kepemilikan</Button>}
           {editable && <>
+            <div className="access">
+              <strong>Undang lewat WhatsApp</strong>
+              <small>Penerima memilih email sendiri, lalu membuka tautan aktivasi di emailnya.</small>
+              {!url ? <Button variant="outline" onClick={() => request({ action: "link", personId: id })}><Link data-icon="inline-start" />Buat tautan pribadi</Button>
+                : <>
+                  <small>Tautan sekali pakai untuk {person.name}. Berlaku 48 jam.</small>
+                  <Input aria-label="Tautan pribadi" value={url} readOnly onFocus={e => e.target.select()} />
+                  <Button variant="outline" onClick={async () => {
+                    try { await navigator.clipboard.writeText(url); toast.success("Tautan disalin") }
+                    catch { toast.error("Pilih dan salin tautan secara manual.") }
+                  }}><Copy data-icon="inline-start" />Salin tautan</Button>
+                  <Button nativeButton={false} render={<a target="_blank" rel="noopener noreferrer"
+                    href={`https://wa.me/${person.phone.startsWith("+") ? person.phone.slice(1) : ""}?text=${encodeURIComponent(`Halo ${person.name}, ini undangan pribadi untuk bergabung dengan silsilah keluarga. Buka tautan ini dalam 48 jam, isi email pribadi, lalu cek email untuk mengaktifkan akun:\n${url}`)}`} />}>
+                    <MessageCircle data-icon="inline-start" />Bagikan via WhatsApp
+                  </Button>
+                </>}
+            </div>
             <form key={id} className="access" noValidate onSubmit={e => {
               e.preventDefault()
               const parsed = emailSchema.safeParse(new FormData(e.currentTarget).get("email"))
               if (!parsed.success) { setError(parsed.error.issues[0].message); return }
               request({ action: "invite", personId: id, email: parsed.data })
             }}>
+              <strong>Atau undang lewat email</strong>
               <Field data-invalid={!!error}><FieldLabel htmlFor="invite-email">{member?.active ? "Email pengganti" : "Email undangan"}</FieldLabel>
                 <Input id="invite-email" type="email" name="email" aria-invalid={!!error}
                   defaultValue={member?.active ? "" : member?.email ?? person.email} placeholder="nama@email.com" />
@@ -119,19 +137,6 @@ export default function Access({ account, people, initial }: { account: Account;
               </Field>
               <Button type="submit"><Mail data-icon="inline-start" />{member?.active ? "Pulihkan akses" : "Kirim undangan"}</Button>
             </form>
-            {!url ? <Button variant="outline" onClick={() => request({ action: "link", personId: id })}><Link data-icon="inline-start" />Buat tautan pribadi</Button>
-              : <div className="access">
-                <small>Tautan sekali pakai untuk {person.name}. Berlaku 48 jam.</small>
-                <Input aria-label="Tautan pribadi" value={url} readOnly onFocus={e => e.target.select()} />
-                <Button variant="outline" onClick={async () => {
-                  try { await navigator.clipboard.writeText(url); toast.success("Tautan disalin") }
-                  catch { toast.error("Pilih dan salin tautan secara manual.") }
-                }}><Copy data-icon="inline-start" />Salin tautan</Button>
-                <Button nativeButton={false} render={<a target="_blank" rel="noopener noreferrer"
-                  href={`https://wa.me/${person.phone.startsWith("+") ? person.phone.slice(1) : ""}?text=${encodeURIComponent(`Halo ${person.name}, ini undangan pribadi untuk melihat silsilah keluarga: ${url}`)}`} />}>
-                  <MessageCircle data-icon="inline-start" />Bagikan via WhatsApp
-                </Button>
-              </div>}
             {member && <Button variant="ghost" onClick={() => request({ action: "remove", personId: id })}>Cabut akses</Button>}
           </>}
           <Button variant="ghost" onClick={() => select("")}>Kembali ke daftar akses</Button>

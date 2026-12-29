@@ -45,16 +45,21 @@ export function Lookup<T extends string>({ id, title, items, value, onChange, on
   </Combobox>
 }
 
-export function PersonSelect({ title, value, people, onChange, empty = "Pilih anggota" }: {
+export function PersonSelect({ title, value, people, onChange, empty = "Pilih anggota", portrait, action }: {
   title: string; value: string; people: Person[]; onChange: (id: string) => void; empty?: string
+  portrait?: boolean; action?: ReactNode
 }) {
   const id = useId()
   const items = useMemo(() => [{ value: "", label: empty }, ...people.map(person => ({
     value: person.id, label: person.name, person, search: `${person.nickname} ${person.city} ${person.birth}`,
     detail: [years(person), person.city].filter(Boolean).join(" · "),
   }))], [people, empty])
+  const selected = portrait && value ? people.find(p => p.id === value) : undefined
+  const label = <FieldLabel htmlFor={id}>{title}</FieldLabel>
   return <Field>
-    <FieldLabel htmlFor={id}>{title}</FieldLabel>
-    <Lookup {...{ title, value, items, onChange, id }} placeholder="Cari nama, kota, atau tahun" />
+    {action ? <div className="person-select-label">{label}{action}</div> : label}
+    <Lookup {...{ title, value, items, onChange, id }} placeholder="Cari nama, kota, atau tahun">
+      {selected && <span className="person-selection"><Portrait person={selected} /><span>{selected.name}</span></span>}
+    </Lookup>
   </Field>
 }

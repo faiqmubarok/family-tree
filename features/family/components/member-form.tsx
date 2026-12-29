@@ -9,7 +9,8 @@ import { blank, isPair, type FamilyId, type Person, type Tree } from "../data/fa
 import { educationLevels, memberSchema, phoneFields, type MemberFields } from "../data/member-validation"
 import { linkPerson, other, years, type LinkChoice } from "../services/graph"
 import { upload } from "../api/use-family"
-import { Portrait } from "./portrait"
+import { croppedFile, type PhotoDraft } from "../services/photo-crop"
+import PhotoField from "./photo-field"
 import DateField from "./date-field"
 import PhoneField from "./phone-field"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -24,7 +25,9 @@ export default function MemberForm({ tree, id, editing, anchor: initialAnchor, c
   const [second, setSecond] = useState("")
   const [choice, setChoice] = useState<LinkChoice>("child")
   const [kind, setKind] = useState<"birth" | "step" | "adopt">("birth")
-  const [file, setFile] = useState<File>()
+  // undefined mempertahankan foto tersimpan, null melepasnya.
+  const [draft, setDraft] = useState<PhotoDraft | null>()
+  const [reading, setReading] = useState(false)
   const [existing, setExisting] = useState("")
   const [newId] = useState(() => crypto.randomUUID())
   const defaults = useMemo(() => ({
@@ -33,18 +36,21 @@ export default function MemberForm({ tree, id, editing, anchor: initialAnchor, c
   const schema = useMemo(() => memberSchema(editing?.phone), [editing?.phone])
   const { control, register, setError, setValue, handleSubmit, formState: { errors, isSubmitting } } =
     useForm<MemberFields, unknown, Person>({ defaultValues: defaults, resolver: zodResolver(schema), mode: "onTouched" })
-  const [deceased, photo, name, birth] = useWatch({ control, name: ["deceased", "photo", "name", "birth"] })
+  const [deceased, name, birth] = useWatch({ control, name: ["deceased", "name", "birth"] })
   const duplicate = name && tree.people.find(p => p.id !== editing?.id && p.name.toLowerCase() === name.trim().toLowerCase())
   const pairs = tree.relations.filter(r => isPair(r) && (r.from === anchor || r.to === anchor)).map(r => other(r, anchor))
   const relatives = useMemo(() => tree.people.filter(p => p.id !== anchor), [tree.people, anchor])
   const linked = relatives.find(p => p.id === existing)
   async function submit(person: Person) {
+    if (reading) return
     try {
+      const file = !linked && draft ? await croppedFile(draft) : undefined
+      const profile = draft === null ? { ...person, photo: "" } : person
       if (saveOwn) {
-        await saveOwn(person, file)
+        await saveOwn(profile, file)
         return
       }
-      const member = linked ?? { ...person, photo: file ? await upload(id, file) : person.photo }
+      const member = linked ?? { ...profile, photo: file ? await upload(id, file) : profile.photo }
       const updated = linkPerson(tree, member, anchor, choice, kind, second)
       if (linked && updated.relations.length === tree.relations.length) {
         setError("root", { message: "Tidak ada hubungan baru yang bisa ditambahkan." })
@@ -103,14 +109,7 @@ export default function MemberForm({ tree, id, editing, anchor: initialAnchor, c
               ]} />} />
           </Field>
         </div>
-        <Field>
-          <FieldLabel htmlFor="photo">Foto profil</FieldLabel>
-          <div className="photo-upload">
-            {photo && <Portrait person={{ ...blank, photo }} />}
-            <Input type="file" id="photo" accept="image/png,image/jpeg,image/webp" onChange={e => setFile(e.target.files?.[0])} />
-            {photo && <Button type="button" variant="ghost" onClick={() => setValue("photo", "")}>Lepas</Button>}
-          </div>
-        </Field>
+        <PhotoField saved={defaults.photo} draft={draft} change={setDraft} disabled={reading || isSubmitting} setReading={setReading} />
         <div className="cols date-row">{input("birthplace", "Tempat lahir")}<DateField control={control} name="birth" /></div>
         {!saveOwn && <Field orientation="horizontal">
           <Controller control={control} name="deceased" render={({ field }) =>
@@ -139,12 +138,12 @@ export default function MemberForm({ tree, id, editing, anchor: initialAnchor, c
         <PhoneField control={control} />
         {input("email", tree.people.length ? "Email kontak" : "Email pemilik *")}
         <small>{saveOwn ? "Email ini terlihat oleh keluarga. Mengubahnya tidak mengubah email masuk Anda."
-          : tree.people.length ? "Email ini terlihat oleh keluarga. Untuk memberi akses masuk, gunakan Undangan & akses di profil."
+          : tree.people.length ? "Email ini terlihat oleh keluarga. Untuk memberi akses masuk, buka Opsi profil → Undangan & akses."
           : "Gunakan email pribadi Anda untuk masuk sebagai pemilik."}</small>
         {input("bio", "Cerita singkat")}
       </>}
       <FieldError>{errors.root?.message}</FieldError>
-      <Button disabled={isSubmitting} type="submit">{isSubmitting ? "Menyimpan..." : saveOwn ? "Simpan profil" : linked ? "Hubungkan anggota" : "Simpan anggota"}</Button>
+      <Button disabled={reading || isSubmitting} type="submit">{reading ? "Membaca foto…" : isSubmitting ? "Menyimpan..." : saveOwn ? "Simpan profil" : linked ? "Hubungkan anggota" : "Simpan anggota"}</Button>
     </FieldGroup>
   </form>
 }

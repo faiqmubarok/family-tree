@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert"
 import { test } from "node:test"
-import { accessSchema, loginSchema, type Account } from "../features/access/data/access-validation"
+import { accessSchema, invitationSchema, loginSchema, type Account } from "../features/access/data/access-validation"
+import { previewInvitation } from "../features/access/services/invitation"
 import { canWriteTree, permits } from "../features/access/services/permissions"
 import { familyId } from "../features/family/data/family-validation"
 import { projectRef, targetDatabase } from "../lib/project"
@@ -10,6 +11,26 @@ const owner: Account = { personId: "1", email: "owner@example.org", role: "OWNER
 const admin: Account = { ...owner, personId: "2", role: "ADMIN" }
 const viewer: Account = { ...owner, personId: "3", role: "VIEWER", admin: false }
 const active = { role: viewer.role, authId: "verified" }
+
+test("Pratinjau undangan hanya menampilkan sapaan setelah validasi, tanpa menghabiskan tautan", async () => {
+  assert.equal(invitationSchema.safeParse({}).success, false)
+  assert.equal(invitationSchema.safeParse({ token: "terpotong" }).success, false)
+  const member = { personId: "8", expiresAt: new Date(Date.now() + 60_000), email: null, authId: null }
+  let reads = 0
+  const store = {
+    byToken: async (hash: string) => hash === "valid" ? member : null,
+    family: async () => { reads++; return { tree: example } },
+  }
+  assert.deepEqual(await previewInvitation(store, "dicabut"), { status: "invalid" })
+  assert.equal(reads, 0)
+  for (let i = 0; i < 2; i++)
+    assert.deepEqual(await previewInvitation(store, "valid"), { status: "valid", name: "Raka" })
+  member.personId = "1"
+  assert.deepEqual(await previewInvitation(store, "valid"), { status: "invalid" })
+  member.expiresAt = new Date(0)
+  assert.deepEqual(await previewInvitation(store, "valid"), { status: "expired" })
+  assert.equal(reads, 3)
+})
 
 test("Owner tunggal: transfer hanya ke admin aktif, admin tidak bisa mengatur sesama admin", () => {
   const toAdmin = { role: admin.role, authId: "verified" }

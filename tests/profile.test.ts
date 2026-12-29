@@ -3,12 +3,38 @@ import { test } from "node:test"
 import { db } from "../lib/db"
 import type { Account } from "../features/access/data/access-validation"
 import { profileFields, profileUpdateSchema, type Tree } from "../features/family/data/family-validation"
-import { updateOwnProfile } from "../features/family/services/family-service"
+import { updateOwnProfile, uploadPhoto } from "../features/family/services/family-service"
+import { photoError } from "../features/family/data/photo-validation"
+import { bounds, clampCrop } from "../features/family/services/photo-crop"
 import { example } from "./example"
 
 const viewer: Account = { personId: "3", role: "VIEWER", email: "login@example.org", admin: false, local: false }
 const fields = profileFields.parse({ ...example.people[2], name: "Budi Santoso", email: "kontak@example.org" })
 const update = { personId: viewer.personId, revision: 7, fields, removePhoto: false }
+
+test("Batas foto 2 MB berlaku saat tambah anggota maupun edit profil sendiri", async () => {
+  const limit = 2 * 1024 * 1024
+  const file = (size: number) => new File([new Uint8Array(size)], "foto.jpg", { type: "image/jpeg" })
+  assert.equal(photoError(file(limit)), undefined)
+  const oversized = file(limit + 1)
+  const failure = { status: 422, message: /2 MB/ }
+  await assert.rejects(uploadPhoto("family", oversized), failure)
+  await assert.rejects(updateOwnProfile(viewer, update, oversized), failure)
+  await assert.rejects(uploadPhoto("family", new File(["x"], "foto.gif", { type: "image/gif" })), { status: 422 })
+})
+
+test("Bingkai foto tetap terisi ketika digeser ke tepi lalu diperkecil", () => {
+  for (const [naturalWidth, naturalHeight] of [[1600, 900], [900, 1600], [900, 900]]) {
+    const image = { naturalWidth, naturalHeight }
+    const zoomed = clampCrop(image, { zoom: 3, x: -3000, y: 3000 })
+    const frame = bounds(image, zoomed.zoom)
+    assert.equal(frame.x - zoomed.x + frame.side, naturalWidth)
+    assert.equal(frame.y - zoomed.y, 0)
+    const reset = clampCrop(image, { ...zoomed, zoom: 1 })
+    assert.equal(Math.abs(reset.x), (naturalWidth - 900) / 2)
+    assert.equal(Math.abs(reset.y), (naturalHeight - 900) / 2)
+  }
+})
 
 test("Formulir profil menolak perubahan di luar biodata dan referensi foto dari klien", () => {
   for (const extra of [

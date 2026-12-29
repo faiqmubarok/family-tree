@@ -9,6 +9,7 @@ import { withFamilyLock, accessStore } from "@/features/access/services/reposito
 import { RequestError } from "@/lib/api"
 import { type FamilyId, type ProfileUpdate, type Update, treeSchema } from "../data/family-validation"
 import { parseMobile } from "../data/member-validation"
+import { photoError, photoPixels, photoSide } from "../data/photo-validation"
 import * as repo from "./repository"
 
 export async function readFamily(id: FamilyId) {
@@ -90,10 +91,10 @@ export function uploadPhoto(id: FamilyId, file: File) {
 }
 
 async function withPhoto<T>(id: FamilyId, file: File, save: (photo: NewPhoto) => Promise<T>) {
-  if (file.size > 8 * 1024 * 1024 || !["image/png", "image/jpeg", "image/webp"].includes(file.type))
-    throw new RequestError("Gunakan JPG, PNG, atau WebP hingga 8 MB.", 422)
-  const photo = await sharp(await file.arrayBuffer(), { limitInputPixels: 40_000_000 })
-    .rotate().resize(512, 512, { fit: "cover" }).webp({ quality: 85 }).toBuffer()
+  const message = photoError(file)
+  if (message) throw new RequestError(message, 422)
+  const photo = await sharp(await file.arrayBuffer(), { limitInputPixels: photoPixels })
+    .rotate().resize(photoSide, photoSide, { fit: "cover" }).webp({ quality: 85 }).toBuffer()
     .catch(() => { throw new RequestError("Foto tidak bisa dibaca.", 422) })
   const key = randomUUID()
   if (!process.env.SUPABASE_DATABASE_URL) return save({ key, content: Buffer.from(photo) })
