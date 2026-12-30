@@ -15,6 +15,8 @@ import type { Account } from "@/features/access/data/access-validation"
 import { useFamily, request } from "./api/use-family"
 import { arrange } from "./services/layout"
 import { useBranches } from "./hooks/use-branches"
+import { useToday } from "./hooks/use-today"
+import { birthdays } from "./services/contact"
 import BranchPicker from "./components/branch-picker"
 import { exportTree } from "./services/export"
 import { Header, Views, type Panel } from "./components/navigation"
@@ -22,20 +24,21 @@ import Directory from "./components/directory"
 import Profile from "./components/profile"
 import MemberForm from "./components/member-form"
 import Canvas from "./components/canvas"
-import { Connection, History, Restore, Stats } from "./components/extras"
+import { Connection, History, Restore } from "./components/extras"
+import Stats from "./components/stats"
 import Access from "@/features/access/components/access"
 import EmailForm from "@/features/access/components/email-form"
 
-type Props = { id: FamilyId; account: Account; initial: Snapshot; focus?: string }
+type Props = { id: FamilyId; account: Account; initial: Snapshot; focus?: string; initialDay: string }
 const titles: Record<Panel, string> = {
   branches: "Fokus cabang keluarga",
   profile: "Profil anggota", add: "Tambah anggota", edit: "Edit anggota", connection: "Cari hubungan",
   rename: "Ubah nama keluarga", history: "Riwayat perubahan", access: "Kelola akses",
-  stats: "Ringkasan keluarga", restore: "Pulihkan cadangan", email: "Ganti email masuk",
+  stats: "Ulang tahun & statistik", restore: "Pulihkan cadangan", email: "Ganti email masuk",
 }
 const noPath: string[] = []
 
-function Workspace({ account, id, initial, focus }: Props) {
+function Workspace({ account, id, initial, focus, initialDay }: Props) {
   const { tree, save, saveProfile, undo, redo, pending } = useFamily(id, initial)
   const { getNodes } = useReactFlow()
   const mine = tree.people.find(p => p.id === account.personId)
@@ -45,15 +48,24 @@ function Workspace({ account, id, initial, focus }: Props) {
   const dialog = useRef<HTMLDivElement>(null)
   const [anchor, setAnchor] = useState("")
   const [list, setList] = useState(false)
+  const [directory, setDirectory] = useState({ missing: "", key: 0 })
+  const today = useToday(initialDay)
+  const events = useMemo(() => birthdays(tree.people, today), [tree.people, today])
   const branches = useBranches(tree, focus)
   const { branch, plan, depth, levels, target, folded, fold } = branches
   const [route, setRoute] = useState<{ ids: string[]; title: string }>()
-  const totalLevels = useMemo(() => !branch ? levels : Math.max(0, ...arrange(tree).units.map(u => u.depth + 1)), [branch, tree, levels])
+  const fullPlan = useMemo(() => branch ? arrange(tree) : plan, [branch, tree, plan])
   const person = tree.people.find(p => p.id === picked)
   const ownProfile = !!person && person.id === account.personId && !person.deceased
   const canEdit = account.admin || ownProfile
   const show = useCallback((p: Panel) => { setAnchor(""); setPanel(p) }, [])
   const open = useCallback((key: string) => { setPicked(key); show("profile") }, [show])
+  const edit = useCallback((key: string) => { setPicked(key); show("edit") }, [show])
+  function incomplete(missing: string) {
+    setPanel(null)
+    setDirectory(prev => ({ missing, key: prev.key + 1 }))
+    setList(true)
+  }
   function chooseBranch(id: string) {
     setPanel(null)
     setRoute(undefined)
@@ -94,9 +106,12 @@ function Workspace({ account, id, initial, focus }: Props) {
     catch { toast.error("Ekspor gagal. Coba lagi atau tampilkan lebih sedikit generasi.") }
   }
   return <main className="workspace">
-    <Header {...{ tree, account, mine, list, show, go, download }} />
+    <Header {...{ tree, account, mine, list, show, go, download }} birthdayCount={events.count} />
     <section className="stage" aria-label="Silsilah keluarga">
-      <Views {...{ list, change: setList, depth, levels }} branches={branches.index.choices.size > 0}
+      <Views {...{ list, depth, levels }} change={next => {
+        if (next && !list) setDirectory({ missing: "", key: 0 })
+        setList(next)
+      }} branches={branches.index.choices.size > 0}
         route={route?.title} closeRoute={() => setRoute(undefined)}
         branch={branch?.label} pick={() => show("branches")} back={() => chooseBranch(branches.previous)}
         clear={() => chooseBranch("")} filter={level => { setRoute(undefined); branches.filter(level) }}
@@ -115,12 +130,13 @@ function Workspace({ account, id, initial, focus }: Props) {
             path={route?.ids ?? noPath} mine={mine?.id} selected={selected}
             focus={target.id} focusTick={target.tick} viewport={target.viewport} active={!list} />
         </div>
-        {list && <Directory people={tree.people} open={open} />}
+        {list && <Directory key={directory.key} {...{ tree, open, today }} plan={fullPlan} branches={branches.index}
+          missing={account.admin ? directory.missing : ""} edit={account.admin ? edit : undefined} />}
       </>}
     </section>
     <Dialog open={!!panel} onOpenChange={v => { if (!v) setPanel(null) }}>
-      {panel && <DialogContent ref={dialog} initialFocus={dialog} className={["profile","add","edit","access"].includes(panel) ? "drawer" : "popup"}>
-        {panel !== "profile" && <DialogTitle>{panel === "edit" && !account.admin ? "Edit profil saya" : titles[panel]}</DialogTitle>}
+      {panel && <DialogContent ref={dialog} initialFocus={dialog} className={["profile","add","edit","access"].includes(panel) ? "drawer" : panel === "stats" ? "popup family-stats" : "popup"}>
+        {panel !== "profile" && <DialogTitle className={panel === "stats" ? "sr-only" : undefined}>{panel === "edit" && !account.admin ? "Edit profil saya" : titles[panel]}</DialogTitle>}
         {panel === "profile" && person && <Profile key={person.id} {...{ tree, person, go, commit }}
           mine={mine} showRoute={showRoute} branches={branches.index} chooseBranch={chooseBranch}
           pickBranch={() => { setAnchor(person.id); setPanel("branches") }}
@@ -128,7 +144,7 @@ function Workspace({ account, id, initial, focus }: Props) {
           locate={list ? () => { setPanel(null); setRoute(undefined); locate(person.id) } : undefined}
           admin={account.admin} edit={canEdit ? () => show("edit") : undefined}
           add={() => { setPanel("add"); setAnchor(person.id) }} />}
-        {panel === "add" && account.admin && <MemberForm {...{ tree, id, commit, anchor }} />}
+        {panel === "add" && account.admin && <MemberForm {...{ tree, id, commit, anchor, open }} />}
         {panel === "edit" && person && canEdit && <MemberForm key={person.id} {...{ tree, id, commit }} editing={person}
           saveOwn={account.admin ? undefined : async (person, file) => {
             await saveProfile({ person, file })
@@ -147,7 +163,8 @@ function Workspace({ account, id, initial, focus }: Props) {
         {panel === "history" && <History id={id} />}
         {panel === "access" && account.admin && <Access account={account} people={tree.people} initial={anchor} />}
         {panel === "email" && <EmailForm current={account.email} />}
-        {panel === "stats" && <Stats tree={tree} levels={totalLevels} />}
+        {panel === "stats" && <Stats {...{ tree, mine, events, open }} levels={Math.max(0, ...fullPlan.units.map(u => u.depth + 1))}
+          filter={account.admin ? incomplete : undefined} />}
         {panel === "restore" && <Restore id={id} commit={commit} />}
       </DialogContent>}
     </Dialog>

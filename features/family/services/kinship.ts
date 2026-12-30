@@ -93,6 +93,41 @@ function seniority(a: Person, b: Person) {
   return first === second ? "" : second < first ? "Kakak" : "Adik"
 }
 
+export function familySalutation({ people, steps }: Path) {
+  const recipient = people.at(-1)!
+  const name = recipient.nickname || recipient.name
+  function named(title: string) {
+    return /^(uwa|uwak|om|tante|kak|kakak|dek|adik|mas|mbak|pak|bu|bapak|ibu|ayah|mamah?|papah?|nenek|kakek|eyang|aa|teh|teteh)\b/i.test(name)
+      ? name : `${title} ${name}`
+  }
+  if (["u", "A", "T", "pu"].includes(steps)) return byGender(recipient, "Ayah", "Ibu", "")
+  if (steps === "uu") return byGender(recipient, "Kakek", "Nenek", "Eyang")
+  if (steps === "uuu") return "Buyut"
+  if (["d", "a", "t"].includes(steps)) return "Nak"
+  if (steps === "dd") return "Cucuku"
+
+  // Urutan usia mengikuti saudara orang tua, termasuk saat menyapa pasangannya.
+  if (/^u(ud|s)p?$/.test(steps)) {
+    const relative = steps.endsWith("p") ? people.at(-2)! : recipient
+    const rank = seniority(people[1], relative)
+    if (rank === "Kakak") return named("Uwa")
+    if (rank === "Adik" && recipient.gender) return named(byGender(recipient, "Om", "Tante", ""))
+    return ""
+  }
+  const normalized = steps.replace("s", "ud")
+  if (["pud", "udp"].includes(normalized)) {
+    const rank = steps.startsWith("p") ? seniority(people[1], recipient) : seniority(people[0], people.at(-2)!)
+    return rank ? named(rank === "Kakak" ? "Kak" : "Dek") : ""
+  }
+  const rank = seniority(people[0], recipient)
+  if (["udd", "uuddd"].includes(normalized)) return rank === "Adik" ? named("Dek") : ""
+  if (["ut", "Td", "ua", "Ad", "Aa"].includes(steps) ||
+    (/^u+d+$/.test(normalized) && normalized.indexOf("d") * 2 === normalized.length)) {
+    return rank ? named(rank === "Kakak" ? "Kak" : "Dek") : ""
+  }
+  return ""
+}
+
 function sibling(a: Person, b: Person, { parents, people }: Path) {
   const left = parents.get(a.id)!, right = parents.get(b.id)!
   const shared = left.filter(id => right.includes(id))

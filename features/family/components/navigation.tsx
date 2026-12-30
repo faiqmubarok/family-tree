@@ -77,22 +77,25 @@ function MemberSearch({ people, go }: { people: Person[]; go: (id: string) => vo
 }
 
 type HeaderProps = {
-  tree: Tree; account: Account; mine?: Person; list: boolean
+  tree: Tree; account: Account; mine?: Person; list: boolean; birthdayCount: number
   show: (panel: Panel) => void; go: (id: string) => void; download: (type: "image" | "backup" | "pdf") => void
 }
 
-export function Header({ tree, account, mine, show, go, download, list }: HeaderProps) {
+export function Header({ tree, account, mine, show, go, download, list, birthdayCount }: HeaderProps) {
   const { resolvedTheme, setTheme } = useTheme()
   const owner = account.role === "OWNER"
   const dark = resolvedTheme === "dark"
+  const count = birthdayCount > 0 && <span className="birthday-count" title={`${birthdayCount} ulang tahun hari ini`}>
+    {birthdayCount}<span className="sr-only"> ulang tahun hari ini</span>
+  </span>
   return <header className="topbar">
     <Brand responsive />
     <Separator orientation="vertical" />
     <Menu>
-      <Trigger className="family-menu"><span className="truncate">{tree.title}</span><ChevronDown /></Trigger>
+      <Trigger className="family-menu"><span className="truncate">{tree.title}</span>{count}<ChevronDown /></Trigger>
       <Content align="start">
         <Group><Label>Pohon keluarga</Label>
-          <Item onClick={() => show("stats")}><CalendarDays />Ringkasan & ulang tahun</Item>
+          <Item onClick={() => show("stats")}><CalendarDays />Ulang tahun & statistik{count}</Item>
           {account.admin && <><Item className="mobile-export" disabled={list || !tree.people.length} onClick={() => download("image")}><FileImage />Simpan PNG</Item>
           <Item className="mobile-export" disabled={list || !tree.people.length} onClick={() => download("pdf")}><Printer />Cetak / PDF</Item></>}
           {owner && <><Item className="mobile-export" onClick={() => download("backup")}><DatabaseBackup />Cadangkan data</Item>
@@ -124,7 +127,7 @@ export function Header({ tree, account, mine, show, go, download, list }: Header
           <Divider />
           {mine && <Item onClick={() => go(mine.id)}><UserRound />Profil saya</Item>}
           {!account.local && <Item onClick={() => show("email")}><Mail />Ganti email masuk</Item>}
-          <Item onClick={() => show("stats")}><CalendarDays />Ringkasan & ulang tahun</Item>
+          <Item onClick={() => show("stats")}><CalendarDays />Ulang tahun & statistik{count}</Item>
           {account.admin && <>
             <Item onClick={() => show("access")}><Shield />Kelola akses</Item>
             <Item onClick={() => show("history")}><History />Riwayat perubahan</Item>

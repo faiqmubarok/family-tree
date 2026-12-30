@@ -8,7 +8,6 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import type { FamilyId, Tree } from "../data/family-validation"
 import { useHistory } from "../api/use-family"
 import { explainConnection } from "../services/graph"
-import { displayDate } from "../services/dates"
 import { restoreTree } from "../services/export"
 import { PersonSelect } from "./choice"
 
@@ -41,19 +40,6 @@ export function History({ id }: { id: FamilyId }) {
   return data.map(item => <div key={item.id}>{item.summary}
     <small>{item.actor} · {new Date(item.createdAt).toLocaleString("id-ID")}</small>
   </div>)
-}
-
-export function Stats({ tree, levels }: { tree: Tree; levels: number }) {
-  const birthdays = tree.people.filter(p => !p.deceased && p.birth.length === 10)
-    .sort((a,b) => a.birth.slice(5).localeCompare(b.birth.slice(5)))
-  return <>
-    <p>{tree.people.length} anggota, {levels} generasi, {tree.people.filter(p => p.deceased).length} sudah wafat.</p>
-    <h3>Kalender ulang tahun</h3>
-    {!birthdays.length && <p>Isi tanggal lahir lengkap untuk menampilkan ulang tahun.</p>}
-    {birthdays.map(p => <div key={p.id} className="row">
-      <strong>{displayDate(p.birth, false)}</strong>{p.name}
-    </div>)}
-  </>
 }
 
 export function Restore({ id, commit }: { id: FamilyId; commit: (tree: Tree, summary: string) => Promise<void> }) {

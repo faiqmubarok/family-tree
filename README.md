@@ -44,13 +44,30 @@ tanpa Supabase.
 ## Penggunaan
 
 - **Nama keluarga**: pindah pohon, ganti nama, lihat statistik dan ulang tahun.
-  Profil dengan tanggal lahir lengkap masuk kalender.
+  Angka di samping nama keluarga menunjukkan jumlah yang berulang tahun hari ini.
+- **Ulang tahun & statistik → Ulang tahun** di menu nama keluarga atau akun: lihat ulang tahun
+  hari ini (WIB), 7 hari ke depan, dan kalender tahunan. Hanya anggota yang
+  masih hidup dengan tanggal lahir lengkap yang muncul. **Kirim ucapan**
+  membuka draf di WhatsApp pribadi Anda. Periksa dan kirim sendiri, atau
+  gunakan **Salin ucapan** bila nomor HP kerabat tidak tersedia. Sapaan mengikuti
+  hubungan dengan profil Anda: Uwa untuk kakak orang tua, Om/Tante untuk adiknya,
+  Kak/Dek untuk saudara atau sepupu. Jika hubungan atau urutan usia tidak bisa
+  dipastikan, aplikasi memakai ucapan netral.
+- **Ulang tahun & statistik → Statistik**: lihat jumlah anggota, generasi, dan
+  anggota yang sudah wafat. Di **Kelengkapan data** (admin), pilih kategori yang belum lengkap
+  untuk membuka daftar anggota terkait. Domisili dihitung untuk anggota yang
+  masih hidup, tanggal wafat untuk yang sudah wafat, dan tanggal yang hanya
+  berisi tahun dianggap belum lengkap.
 - **Tambah anggota**: isi nama, lalu pilih kerabat dan jenis hubungan bila ada.
   Dari kartu, **Tambah kerabat** sudah memilih orang tersebut sebagai acuan.
   Pilih anggota yang sudah ada untuk menyambung dua cabang. Hubungan anak dan
   pasangan dicatat terpisah: pilih orang tua kedua saat menambah anak pasangan.
   Tambahkan relasi angkat/tiri secara eksplisit bila diperlukan. Untuk mengubah
   hubungan, lepas tautannya dari profil, lalu hubungkan ulang.
+- **Nama serupa**: periksa profil yang disarankan saat mengetik. Jika ada
+  kecocokan tambahan, misalnya tanggal lahir atau orang tua, admin dapat
+  meninjau sebelum menyimpan. Pilih profil lama untuk menghubungkannya atau
+  tetap buat profil terpisah jika orangnya berbeda. Nama yang sama diperbolehkan.
 - **Foto profil**: pilih JPG, PNG atau WebP maksimal 2 MB. Periksa pratinjau
   persegi, lalu pilih **Atur foto** untuk memperbesar dan menggeser foto.
   Lingkaran menunjukkan area yang terlihat di pohon. **Terapkan** memperbarui
@@ -61,7 +78,12 @@ tanpa Supabase.
   Kolom pendidikan menyediakan pilihan jenjang. Untuk nomor HP, pilih negara
   (default Indonesia) dan masukkan nomor lokal, misalnya `0812 3456 7890`.
   Nomor disimpan sebagai `+6281234567890`. Kolom ini boleh kosong.
+  **Chat WhatsApp** di profil tersedia untuk anggota yang masih hidup dengan nomor HP valid.
 - **Daftar**: buka profil, cari nama, atau edit tanpa meninggalkan daftar.
+  Gabungkan filter jenis kelamin, status, generasi, usia, domisili, dan cabang.
+  Generasi mengacu pada pohon penuh. Pengurutan usia menggunakan usia saat
+  wafat bagi yang sudah wafat, tanda ± untuk perkiraan, dan menempatkan usia
+  yang tidak diketahui di akhir. Filter daftar terpisah dari tampilan pohon.
   Gunakan **Opsi profil → Lihat di pohon** untuk memusatkan kanvas pada anggota itu.
 - **Pohon**: tarik bidang kosong untuk menjelajah. Gulir atau cubit untuk zoom.
   Ketuk kartu untuk profil; gunakan `Ctrl/⌘ + K` untuk mencari. Di laptop,

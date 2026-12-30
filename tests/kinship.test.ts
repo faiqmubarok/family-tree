@@ -51,6 +51,29 @@ test("Data belum lengkap tidak dianggap bukti beda ibu atau urutan lahir", () =>
   assert.equal(connection(tree, "a", "8")?.title, "Saudara seayah")
 })
 
+test("Sapaan ulang tahun mengikuti hubungan pengirim, urutan saudara orang tua dan pasangan", () => {
+  const tree = structuredClone(example)
+  const salute = (from: string, to: string) => explainConnection(tree, from, to)?.salutation
+  assert.equal(salute("8", "3"), "Ayah")
+  assert.equal(salute("8", "2"), "Nenek")
+  assert.equal(salute("8", "6"), "Tante Rina")
+  assert.equal(salute("8", "5"), "Om Agus")
+  assert.equal(salute("10", "3"), "Uwa Budi")
+  assert.equal(salute("10", "4"), "Uwa Dewi")
+  assert.equal(salute("8", "7"), "Kak Alya")
+  assert.equal(salute("8", "9"), "Dek Nadia")
+  assert.equal(salute("8", "10"), "Kak Dimas")
+  assert.equal(salute("10", "8"), "Dek Raka")
+  tree.people[4].birth = "1969"
+  assert.equal(salute("8", "5"), "Om Agus")
+  tree.people[5].birth = ""
+  assert.equal(salute("8", "5"), "")
+  tree.people[7].birth = "1999-05-20"
+  assert.equal(salute("10", "8"), "")
+  tree.people[6].nickname = "Kak Alya"
+  assert.equal(salute("8", "7"), "Kak Alya")
+})
+
 test("Saudara eksplisit, mantan pasangan, angkat dan tiri tidak berubah menjadi hubungan darah", () => {
   const tree = extend([
     { from: "4", to: "a", type: "sibling" }, { from: "a", to: "b", type: "birth" },

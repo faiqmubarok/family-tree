@@ -5,9 +5,11 @@ import { Button } from "@/components/ui/button"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Choice, PersonSelect } from "./choice"
-import { blank, isPair, type FamilyId, type Person, type Tree } from "../data/family-validation"
+import { blank, isPair, treeSchema, type FamilyId, type Person, type Tree } from "../data/family-validation"
 import { educationLevels, memberSchema, phoneFields, type MemberFields } from "../data/member-validation"
 import { linkPerson, other, years, type LinkChoice } from "../services/graph"
+import { likelyDuplicates, nameCandidates } from "../services/duplicates"
+import { DuplicateCheck, Suggestions } from "./duplicate-check"
 import { upload } from "../api/use-family"
 import { croppedFile, type PhotoDraft } from "../services/photo-crop"
 import PhotoField from "./photo-field"
@@ -19,8 +21,9 @@ type Props = {
   tree: Tree; id: FamilyId; editing?: Person; anchor?: string
   commit: (tree: Tree, summary: string, target: string) => Promise<void>
   saveOwn?: (person: Person, file?: File) => Promise<void>
+  open?: (id: string) => void
 }
-export default function MemberForm({ tree, id, editing, anchor: initialAnchor, commit, saveOwn }: Props) {
+export default function MemberForm({ tree, id, editing, anchor: initialAnchor, commit, saveOwn, open }: Props) {
   const [anchor, setAnchor] = useState(initialAnchor ?? "")
   const [second, setSecond] = useState("")
   const [choice, setChoice] = useState<LinkChoice>("child")
@@ -37,10 +40,22 @@ export default function MemberForm({ tree, id, editing, anchor: initialAnchor, c
   const { control, register, setError, setValue, handleSubmit, formState: { errors, isSubmitting } } =
     useForm<MemberFields, unknown, Person>({ defaultValues: defaults, resolver: zodResolver(schema), mode: "onTouched" })
   const [deceased, name, birth] = useWatch({ control, name: ["deceased", "name", "birth"] })
-  const duplicate = name && tree.people.find(p => p.id !== editing?.id && p.name.toLowerCase() === name.trim().toLowerCase())
+  const [review, setReview] = useState<ReturnType<typeof likelyDuplicates>>([])
+  const duplicate = editing && name && tree.people.find(p => p.id !== editing.id && p.name.toLowerCase() === name.trim().toLowerCase())
+  const candidates = useMemo(() => editing || existing ? [] : nameCandidates(tree, name), [tree, name, editing, existing])
   const pairs = tree.relations.filter(r => isPair(r) && (r.from === anchor || r.to === anchor)).map(r => other(r, anchor))
   const relatives = useMemo(() => tree.people.filter(p => p.id !== anchor), [tree.people, anchor])
   const linked = relatives.find(p => p.id === existing)
+  function check(person: Person) {
+    if (candidates.length) {
+      const duplicates = likelyDuplicates(candidates, person, linkPerson(tree, person, anchor, choice, kind, second))
+      if (duplicates.length) {
+        setReview(duplicates)
+        return
+      }
+    }
+    return submit(person)
+  }
   async function submit(person: Person) {
     if (reading) return
     try {
@@ -68,7 +83,7 @@ export default function MemberForm({ tree, id, editing, anchor: initialAnchor, c
       <FieldError>{errors[key]?.message}</FieldError>
     </Field>
   }
-  return <form className="edit" noValidate onSubmit={linked ? async e => { e.preventDefault(); await submit(linked) } : handleSubmit(submit)}>
+  return <form className="edit" noValidate onSubmit={linked ? async e => { e.preventDefault(); await submit(linked) } : handleSubmit(check)}>
     <FieldGroup>
       {!editing && tree.people.length > 0 && <>
         <PersonSelect title="Hubungkan dengan" value={anchor} people={tree.people} empty="Tanpa hubungan dulu"
@@ -100,6 +115,7 @@ export default function MemberForm({ tree, id, editing, anchor: initialAnchor, c
       {!linked && <>
         {input("name", "Nama lengkap *", "Masukkan nama")}
         {duplicate && <p role="status">Nama sama dengan {duplicate.name} ({years(duplicate) || "tanpa tahun"}). Periksa sebelum menyimpan.</p>}
+        {!editing && <Suggestions candidates={candidates} />}
         <div className="cols">
           {input("nickname", "Nama panggilan")}
           <Field><FieldLabel htmlFor="gender">Jenis kelamin</FieldLabel>
@@ -145,5 +161,19 @@ export default function MemberForm({ tree, id, editing, anchor: initialAnchor, c
       <FieldError>{errors.root?.message}</FieldError>
       <Button disabled={reading || isSubmitting} type="submit">{reading ? "Membaca foto…" : isSubmitting ? "Menyimpan..." : saveOwn ? "Simpan profil" : linked ? "Hubungkan anggota" : "Simpan anggota"}</Button>
     </FieldGroup>
+    {!!review.length && <DuplicateCheck matches={review} cancel={() => setReview([])} open={open}
+      blocked={({ person }) => {
+        if (!anchor) return ""
+        const next = linkPerson(tree, person, anchor, choice, kind, second)
+        if (next.relations.length === tree.relations.length) return "Hubungan ini sudah tercatat."
+        const parsed = treeSchema.safeParse(next)
+        return parsed.success ? "" : parsed.error.issues[0].message
+      }}
+      reuse={key => {
+        setReview([])
+        if (anchor) setExisting(key)
+        else open?.(key)
+      }}
+      create={() => { setReview([]); void handleSubmit(submit)() }} />}
   </form>
 }
