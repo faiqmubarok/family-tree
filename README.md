@@ -1,4 +1,4 @@
-# Satu Keluarga — Silsilah Keluarga
+# Satu Keluarga - Silsilah Keluarga
 
 Web internal untuk satu keluarga besar. Next.js, React Flow, PostgreSQL,
 Prisma, Supabase Auth dan Storage, TanStack Query, React Hook Form, Zod dan shadcn/ui.

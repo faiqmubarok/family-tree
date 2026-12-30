@@ -21,7 +21,7 @@ const nodeTypes = {
       {data.mine && <span className="mine">Anda</span>}
       <Portrait person={data.person} badge />
       <strong title={data.person.name}>{data.person.name}</strong>
-      <span className="years">{years(data.person) || data.person.nickname || "—"}</span>
+      <span className="years">{years(data.person) || data.person.nickname || "-"}</span>
     </div>
   }),
 }

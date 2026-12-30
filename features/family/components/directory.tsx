@@ -31,9 +31,9 @@ export default memo(function Directory({ people, open }: {
               <span>{p.name}<small>{[years(p), p.city].filter(Boolean).join(" · ")}</small></span>
             </button>
           </TableCell>
-          <TableCell>{p.birth.slice(0, 4) || "—"}</TableCell>
-          <TableCell>{p.city || "—"}</TableCell>
-          <TableCell>{p.work || "—"}</TableCell>
+          <TableCell>{p.birth.slice(0, 4) || "-"}</TableCell>
+          <TableCell>{p.city || "-"}</TableCell>
+          <TableCell>{p.work || "-"}</TableCell>
           <TableCell><ChevronRight aria-hidden /></TableCell>
         </TableRow>)}
       </TableBody>
