@@ -16,7 +16,8 @@ function DateChoices({ value, earliest, choose }: {
   value: string; earliest?: string; choose: (next: string) => void
 }) {
   const today = parseISO(todayISO())
-  const first = earliest ? parseISO(earliest) : parseISO("1500-01-01")
+  const first = earliest && /^\d{4}$/.test(earliest) && Number(earliest) > 0 && Number(earliest) <= today.getFullYear()
+    ? parseISO(earliest) : parseISO("1500-01-01")
   const date = value ? parseISO(value) : undefined
   const [month, setMonth] = useState(date && date < first ? first : date ?? today)
   const monthItems = Array.from({ length: 12 }, (_, i) => new Date(month.getFullYear(), i, 1))
@@ -49,12 +50,13 @@ function DateChoices({ value, earliest, choose }: {
   </>
 }
 
-export default function DateField({ name, control, earliest }: {
-  name: "birth" | "death"; control: Control<MemberFields, unknown, Person>; earliest?: string
+export default function DateField({ control, earliest }: {
+  control: Control<MemberFields, unknown, Person>; earliest?: string
 }) {
+  const name = "death"
   const [open, setOpen] = useState(false)
   const { field: { ref, value, onBlur, onChange }, fieldState: { error } } = useController({ control, name })
-  const title = name === "birth" ? "Tanggal lahir" : "Tanggal wafat"
+  const title = "Tanggal wafat"
   return <Field data-invalid={!!error}>
     <FieldLabel htmlFor={name}>{title}</FieldLabel>
     <Popover open={open} onOpenChange={setOpen}>

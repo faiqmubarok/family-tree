@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button"
 import { Portrait } from "./portrait"
 import Branches from "./branches"
 import { arrange, card, sharedPositions, visibleBranches, type Plan, type Point } from "../services/layout"
-import { years } from "../services/graph"
+import { ageLabel } from "../services/dates"
 import { shortName } from "../services/lineage"
 import type { Person, Tree } from "../data/family-validation"
 
@@ -23,7 +23,7 @@ const nodeTypes = {
       {data.mine && <span className="mine">Anda</span>}
       <Portrait person={data.person} badge />
       <strong title={data.person.name}>{shortName(data.person)}</strong>
-      <span className="years">{years(data.person) || data.person.nickname || "-"}</span>
+      <span className="years">{ageLabel(data.person) || data.person.nickname || "-"}</span>
     </div>
   }),
 }
@@ -104,7 +104,7 @@ export default memo(function Canvas({ tree, admin, plan, mine, selected, path, d
       const position = id === drag?.id ? drag.position : person.position ?? auto.get(id)!
       points.set(id, position)
       nodes.push({ id, position, type: "person", ...card,
-        ariaLabel: `Profil ${person.name}, ${years(person)}`,
+        ariaLabel: [`Profil ${person.name}`, ageLabel(person)].filter(Boolean).join(", "),
         data: { person, mine: id === mine, highlight: highlighted.has(id),
           dim: !!path.length && !highlighted.has(id) },
       })

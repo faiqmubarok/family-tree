@@ -6,8 +6,8 @@ import { FieldSet, FieldLegend } from "@/components/ui/field"
 import type { Changes, Conflict } from "../data/operation-validation"
 
 const labels: Record<keyof Changes, string> = {
-  name: "Nama lengkap", nickname: "Nama panggilan", gender: "Jenis kelamin", birth: "Tanggal lahir",
-  birthplace: "Tempat lahir", city: "Domisili", work: "Pekerjaan", education: "Pendidikan",
+  name: "Nama lengkap", nickname: "Nama panggilan", gender: "Jenis kelamin", birth: "Tahun lahir",
+  city: "Domisili", work: "Pekerjaan", education: "Pendidikan",
   phone: "Nomor HP", email: "Email", bio: "Cerita singkat", photo: "Foto profil",
   deceased: "Sudah wafat", death: "Tanggal wafat", burial: "Lokasi makam",
   birthOrder: "Urutan lahir", lineage: "Bin/binti", fatherName: "Nama ayah",

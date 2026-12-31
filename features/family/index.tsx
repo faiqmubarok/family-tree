@@ -17,7 +17,7 @@ import { useFamily, request } from "./api/use-family"
 import { arrange } from "./services/layout"
 import { useBranches } from "./hooks/use-branches"
 import { useToday } from "./hooks/use-today"
-import { birthdays } from "./services/contact"
+import { agesForYear } from "./services/dates"
 import BranchPicker from "./components/branch-picker"
 import { exportTree } from "./services/export"
 import { Header, Views, type Panel } from "./components/navigation"
@@ -37,12 +37,15 @@ const titles: Record<Panel, string> = {
   branches: "Fokus cabang keluarga",
   profile: "Profil anggota", add: "Tambah anggota", edit: "Edit anggota", connection: "Cari hubungan",
   rename: "Ubah nama keluarga", history: "Riwayat perubahan", access: "Kelola akses",
-  stats: "Ulang tahun & statistik", restore: "Pulihkan cadangan", email: "Ganti email masuk",
+  stats: "Statistik keluarga", restore: "Pulihkan cadangan", email: "Ganti email masuk",
 }
 const noPath: string[] = []
 
 function Workspace({ account, id, initial, focus, initialDay }: Props) {
-  const { tree, revision, drag, save, execute, undo, redo, pending, status } = useFamily(id, initial)
+  const { tree: snapshot, asOfYear, revision, drag, save, execute, undo, redo, pending, status } = useFamily(id, initial)
+  const today = useToday(initialDay)
+  const year = Number(today.slice(0, 4))
+  const tree = useMemo(() => agesForYear(snapshot, asOfYear, year), [snapshot, asOfYear, year])
   const { getNodes } = useReactFlow()
   const mine = tree.people.find(p => p.id === account.personId)
   const preference = useLanguage(account.personId ?? "local")
@@ -53,8 +56,6 @@ function Workspace({ account, id, initial, focus, initialDay }: Props) {
   const [anchor, setAnchor] = useState("")
   const [list, setList] = useState(false)
   const [directory, setDirectory] = useState({ missing: "", key: 0 })
-  const today = useToday(initialDay)
-  const events = useMemo(() => birthdays(tree.people, today), [tree.people, today])
   const branches = useBranches(tree, focus)
   const { branch, plan, depth, levels, target, folded, fold } = branches
   const [route, setRoute] = useState<{ ids: string[]; title: string }>()
@@ -118,7 +119,7 @@ function Workspace({ account, id, initial, focus, initialDay }: Props) {
     catch { toast.error("Ekspor gagal. Coba lagi atau tampilkan lebih sedikit generasi.") }
   }
   return <main className="workspace">
-    <Header {...{ tree, account, mine, list, show, go, download }} birthdayCount={events.count}
+    <Header {...{ tree, account, mine, list, show, go, download }}
       sync={status === "offline" ? "Tidak ada koneksi" : status === "fallback" ? "Sinkronisasi otomatis setiap 60 detik"
         : status === "reconnecting" ? "Menyambungkan kembali…" : ""} />
     <section className="stage" aria-label="Silsilah keluarga">
@@ -150,8 +151,8 @@ function Workspace({ account, id, initial, focus, initialDay }: Props) {
     </section>
     <LanguageContext value={preference.language}>
     <Dialog open={!!panel} onOpenChange={v => { if (!v) setPanel(null) }}>
-      {panel && <DialogContent ref={dialog} initialFocus={dialog} className={["profile","add","edit","access"].includes(panel) ? "drawer" : panel === "stats" ? "popup family-stats" : "popup"}>
-        {panel !== "profile" && <DialogTitle className={panel === "stats" ? "sr-only" : undefined}>{panel === "edit" && !account.admin ? "Edit profil saya" : titles[panel]}</DialogTitle>}
+      {panel && <DialogContent ref={dialog} initialFocus={dialog} className={["profile","add","edit","access"].includes(panel) ? "drawer" : "popup"}>
+        {panel !== "profile" && <DialogTitle>{panel === "edit" && !account.admin ? "Edit profil saya" : titles[panel]}</DialogTitle>}
         {panel === "profile" && !person && <DialogTitle>Anggota sudah dihapus</DialogTitle>}
         {panel === "profile" && person && <Profile key={person.id} {...{ tree, person, go, commit }}
           mine={mine} showRoute={showRoute} branches={branches.index} chooseBranch={chooseBranch}
@@ -175,7 +176,7 @@ function Workspace({ account, id, initial, focus, initialDay }: Props) {
         {panel === "access" && account.admin && <Access account={account} people={tree.people} initial={anchor} />}
         {panel === "email" && <EmailForm current={account.email} />}
         {panel === "language" && <LanguageSetting {...preference} />}
-        {panel === "stats" && <Stats {...{ tree, mine, events, open }} levels={Math.max(0, ...fullPlan.units.map(u => u.depth + 1))}
+        {panel === "stats" && <Stats tree={tree} levels={Math.max(0, ...fullPlan.units.map(u => u.depth + 1))}
           filter={account.admin ? incomplete : undefined} />}
         {panel === "restore" && <Restore id={id} commit={async tree => {
           try {

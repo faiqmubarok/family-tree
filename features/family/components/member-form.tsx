@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input"
 import { Choice, PersonSelect } from "./choice"
 import { blank, isPair, treeSchema, type FamilyId, type Person, type Tree } from "../data/family-validation"
 import { educationLevels, memberSchema, phoneFields, type MemberFields } from "../data/member-validation"
-import { linkPerson, other, years, type LinkChoice } from "../services/graph"
+import { linkPerson, other, type LinkChoice } from "../services/graph"
+import { ageLabel } from "../services/dates"
 import { birthRanks, memorialName } from "../services/lineage"
 import { likelyDuplicates, nameCandidates } from "../services/duplicates"
 import { DuplicateCheck, Suggestions } from "./duplicate-check"
@@ -108,7 +109,7 @@ export default function MemberForm({ tree, id, editing, anchor: initialAnchor, c
       setError("root", { message: error instanceof Error ? error.message : "Gagal menyimpan anggota." })
     } finally { submitting.current = false }
   }
-  function input(key: Exclude<keyof Person, "position" | "deceased" | "gender" | "id">, title: string, placeholder = "") {
+  function input(key: Exclude<keyof MemberFields, "position" | "deceased" | "gender" | "id">, title: string, placeholder = "") {
     return <Field data-invalid={!!errors[key]}>
       <FieldLabel htmlFor={key}>{title}</FieldLabel>
       <Input id={key} aria-invalid={!!errors[key]} {...register(key)} placeholder={placeholder} />
@@ -146,7 +147,7 @@ export default function MemberForm({ tree, id, editing, anchor: initialAnchor, c
       </>}
       {!linked && <>
         {input("name", "Nama lengkap *", "Masukkan nama")}
-        {duplicate && <p role="status">Nama sama dengan {duplicate.name} ({years(duplicate) || "tanpa tahun"}). Periksa sebelum menyimpan.</p>}
+        {duplicate && <p role="status">Nama sama dengan {duplicate.name} ({ageLabel(duplicate) || "usia belum diketahui"}). Periksa sebelum menyimpan.</p>}
         {!editing && <Suggestions candidates={candidates} />}
         <div className="cols">
           {input("nickname", "Nama panggilan")}
@@ -158,7 +159,13 @@ export default function MemberForm({ tree, id, editing, anchor: initialAnchor, c
           </Field>
         </div>
         <PhotoField saved={defaults.photo} draft={draft} change={setDraft} disabled={reading || isSubmitting} setReading={setReading} />
-        <div className="cols date-row">{input("birthplace", "Tempat lahir")}<DateField control={control} name="birth" /></div>
+        <Field data-invalid={!!errors.birth}>
+          <FieldLabel htmlFor="birth">Tahun lahir</FieldLabel>
+          <Input id="birth" inputMode="numeric" maxLength={4} placeholder="Contoh: 1998"
+            {...register("birth")} aria-invalid={!!errors.birth} aria-describedby="birth-tip birth-error" />
+          <small id="birth-tip">Keluarga melihat perkiraan usia. Kosongkan jika tahunnya belum diketahui.</small>
+          <FieldError id="birth-error">{errors.birth?.message}</FieldError>
+        </Field>
         {!saveOwn && <Field data-invalid={!!errors.birthOrder}>
           <FieldLabel htmlFor="birthOrder">Urutan lahir</FieldLabel>
           <Input id="birthOrder" inputMode="numeric" maxLength={3} {...register("birthOrder")}
@@ -183,7 +190,7 @@ export default function MemberForm({ tree, id, editing, anchor: initialAnchor, c
           <FieldLabel htmlFor="deceased">Sudah wafat</FieldLabel>
         </Field>}
         {!saveOwn && deceased && <>
-          <div className="cols date-row"><DateField control={control} name="death" earliest={birth} />{input("burial", "Lokasi makam")}</div>
+          <div className="cols date-row"><DateField control={control} earliest={birth} />{input("burial", "Lokasi makam")}</div>
           <Field>
             <FieldLabel htmlFor="lineage">Bin/binti</FieldLabel>
             <Choice<Person["lineage"]> id="lineage" title="Bin/binti" value={lineage} onChange={v => {
@@ -214,8 +221,7 @@ export default function MemberForm({ tree, id, editing, anchor: initialAnchor, c
         </div>
         <PhoneField control={control} />
         {input("email", tree.people.length ? "Email kontak" : "Email pemilik *")}
-        <small>{saveOwn ? "Email ini terlihat oleh keluarga. Mengubahnya tidak mengubah email masuk Anda."
-          : tree.people.length ? "Email ini terlihat oleh keluarga. Untuk memberi akses masuk, buka Opsi profil → Undangan & akses."
+        <small>{tree.people.length ? "Hanya pemilik profil, admin, dan pemilik silsilah yang dapat melihat email kontak. Mengubahnya tidak mengubah email masuk."
           : "Gunakan email pribadi Anda untuk masuk sebagai pemilik."}</small>
         {input("bio", "Cerita singkat")}
       </>}

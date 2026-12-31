@@ -7,7 +7,7 @@ import { example } from "./example"
 
 const run = (tree: Tree, op: FamilyOperation) => applyOperation(tree, operationSchema.parse(op), 101)
 const add = (id: string, name: string) => ({
-  type: "add-person", person: { ...blank, id, name, birth: "2000-02-01" },
+  type: "add-person", person: { ...blank, id, name, birth: "2000" },
   anchorId: "3", choice: "child", kind: "birth", secondParentId: "",
 } as const)
 const edit = (personId: string, after: string): FamilyOperation => ({

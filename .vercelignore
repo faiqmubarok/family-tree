@@ -1,0 +1,8 @@
+.env*
+.impeccable/
+supabase/.temp/
+generated/
+*.tsbuildinfo
+*.dump
+*.backup
+*.log

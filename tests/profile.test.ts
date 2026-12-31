@@ -67,6 +67,7 @@ test("Formulir profil menolak perubahan di luar biodata dan referensi foto dari 
 
 test("Edit profil hanya mengubah anggota yang masuk dan memeriksa ulang akses serta revisi", async t => {
   const tree = structuredClone(example)
+  tree.people[0].email = "privat@example.org"
   const mine = tree.people[2]
   mine.position = { x: 10, y: 20 }
   mine.photo = crypto.randomUUID()
@@ -88,7 +89,10 @@ test("Edit profil hanya mengubah anggota yang masuk dan memeriksa ulang akses se
   t.after(() => { db.$transaction = original })
   Object.assign(db, { $transaction: (run: (client: typeof tx) => Promise<unknown>) => run(tx) })
 
-  await updateOwnProfile(viewer, profileUpdateSchema.parse(update))
+  const saved = await updateOwnProfile(viewer, profileUpdateSchema.parse(update))
+  assert.equal(saved.tree.people[0].email, "")
+  assert.equal(saved.tree.people[0].birth, "")
+  assert.equal(saved.tree.people[2].email, fields.email)
   const expected = structuredClone(tree)
   Object.assign(expected.people[2], fields)
   assert.deepEqual(writes[0], expected)
@@ -105,7 +109,14 @@ test("Edit profil hanya mengubah anggota yang masuk dan memeriksa ulang akses se
     changes: { deceased: { before: false, after: true } } } }, true), { status: 403 })
   await assert.rejects(patchFamily(viewer, { ...patch, operation: { ...patch.operation,
     changes: { photo: { before: mine.photo, after: crypto.randomUUID() } } } }, true), { status: 403 })
-  await patchFamily(viewer, patch, true)
+  const result = await patchFamily(viewer, patch, true)
+  assert.equal(result.tree.people[0].birth, "")
+  assert.equal(result.tree.people[0].email, "")
+  assert.equal("inverse" in result, false)
+  assert.equal(writes[2].people[0].email, "privat@example.org")
+  const noop = await patchFamily(viewer, { ...patch, operation: { ...patch.operation, changes: {} } }, true)
+  assert.equal(noop.tree.people[0].email, "")
+  assert.equal(noop.tree.people[0].birth, "")
   assert.deepEqual(writes[2].people[2], { ...mine, city: "Malang" })
   const owner = { ...viewer, role: "OWNER", admin: true, local: true } as const
   await assert.rejects(updateFamily(owner, { id: "family", revision: 6, tree: example, summary: "Uji" }, true),

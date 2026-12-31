@@ -29,10 +29,10 @@ export function useFamily(id: FamilyId, initial: Snapshot) {
   const busy = useRef(false)
   const dragging = useRef(false)
   const drag = useCallback((active: boolean) => { dragging.current = active }, [])
-  const apply = useCallback(({ revision, tree }: Snapshot) => {
+  const apply = useCallback(({ revision, tree, asOfYear }: Snapshot) => {
     const current = client.getQueryData<Snapshot>(keys.tree(id))
     if (current && current.revision >= revision) return
-    client.setQueryData(keys.tree(id), { revision, tree })
+    client.setQueryData(keys.tree(id), { revision, tree, asOfYear })
     void client.invalidateQueries({ queryKey: keys.history(id) })
     void client.invalidateQueries({ queryKey: keys.access })
   }, [client, id])

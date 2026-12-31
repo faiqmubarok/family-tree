@@ -16,8 +16,8 @@ export function memorialName(tree: Tree, p: Person) {
 }
 
 export function compareBirth(a: Person, b: Person) {
-  const n = Math.min(a.birth.length, b.birth.length)
-  return a.birth.slice(0, n).localeCompare(b.birth.slice(0, n))
+  if (a.cohort && b.cohort) return a.cohort - b.cohort
+  return a.birth && b.birth ? a.birth.localeCompare(b.birth) : 0
 }
 
 type Rank = { group: string; sortGroup: string; order: number; warning: string }
@@ -51,18 +51,16 @@ export function birthRanks(tree: Tree) {
         rank.warning = "Nomor ini juga dipakai saudara kandung lain."
       else if (siblings.filter(s => compareBirth(s, p) < 0).length >= rank.order ||
         manual.some(s => compareBirth(s, p) * (Number(s.birthOrder) - rank.order) < 0))
-        rank.warning = "Urutan ini berbeda dari tanggal lahir yang tercatat."
+        rank.warning = "Urutan ini berbeda dari tahun lahir yang tercatat."
     }
-    // Jangan isi celah dengan tebakan saat tanggal sama atau tidak lengkap.
+    // Jangan isi celah dengan tebakan saat tahun sama atau tidak diketahui.
     const automatic = siblings.filter(p => !p.birthOrder)
-    const sorted = automatic.sort((a, b) => a.birth.localeCompare(b.birth))
-    if (manual.some(p => ranks.get(p.id)!.warning) || sorted.some(p => !p.birth)) continue
-    const partialYears = new Set(sorted.filter(p => p.birth.length === 4).map(p => p.birth))
+    if (manual.some(p => ranks.get(p.id)!.warning) || automatic.some(p => !p.birth && !p.cohort)) continue
+    const sorted = automatic.sort(compareBirth)
     let next = 1
     for (const [i, p] of sorted.entries()) {
       while (reserved.has(next)) next++
       const order = next++
-      if (p.birth.length > 4 && partialYears.has(p.birth.slice(0, 4))) continue
       if ((i && !compareBirth(p, sorted[i - 1])) || (sorted[i + 1] && !compareBirth(p, sorted[i + 1]))) continue
       if (manual.some(s => (order - Number(s.birthOrder)) * compareBirth(p, s) < 0)) continue
       ranks.get(p.id)!.order = order

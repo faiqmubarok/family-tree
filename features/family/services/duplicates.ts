@@ -52,14 +52,13 @@ export function likelyDuplicates(candidates: Candidate[], input: Person, propose
   const phone = mobileNumber(input.phone)
   return candidates.flatMap(candidate => {
     const { person, exact } = candidate
-    const birth = input.birth.length === 10 && input.birth === person.birth
+    const birth = !!input.birth && input.birth === person.birth
     const parent = parents.length > 0 && parents.every(id => candidate.parents.some(p => p.id === id))
     const number = !!phone && phone === mobileNumber(person.phone)
-    const conflictingBirth = input.birth && person.birth &&
-      !input.birth.startsWith(person.birth) && !person.birth.startsWith(input.birth)
+    const conflictingBirth = input.birth && person.birth && input.birth !== person.birth
     if (conflictingBirth || !(exact ? birth || parent || number : birth && parent)) return []
     const reasons = [exact ? "Nama sama" : "Nama mirip"]
-    if (birth) reasons.push("tanggal lahir sama")
+    if (birth) reasons.push("tahun lahir sama")
     if (parent) reasons.push("orang tua sama")
     if (number) reasons.push("nomor HP sama")
     return [{ ...candidate, reasons }]

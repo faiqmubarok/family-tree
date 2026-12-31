@@ -2,6 +2,7 @@ import type { Person, Tree } from "../data/family-validation"
 import type { BranchIndex } from "./branches"
 import type { Plan } from "./layout"
 import { matches } from "./graph"
+import { estimatedAge } from "./dates"
 
 const collator = new Intl.Collator("id", { sensitivity: "base", numeric: true })
 const ageGroups = [
@@ -20,7 +21,7 @@ export function completeness(tree: Tree) {
   }
   return [
     category("photo", "Foto profil", "Tanpa foto", tree.people, p => !!p.photo),
-    category("birth", "Tanggal lahir", "Tanggal lahir belum lengkap", tree.people, p => p.birth.length === 10),
+    category("birth", "Tahun lahir", "Tahun lahir belum diisi", tree.people, p => !!p.birth),
     category("gender", "Jenis kelamin", "Jenis kelamin belum diisi", tree.people, p => !!p.gender),
     category("city", "Domisili anggota yang masih hidup", "Tanpa domisili", living, p => !!p.city),
     category("relations", "Hubungan keluarga", "Belum terhubung", tree.people, p => connected.has(p.id)),
@@ -35,19 +36,12 @@ export const sortOptions = [
   { value: "young", label: "Termuda" }, { value: "old", label: "Tertua" },
 ]
 
-function ageOf(person: Person, today: string) {
-  const end = person.deceased ? person.death : today
-  if (!person.birth || !end) return null
-  const beforeBirthday = end.length === 10 && person.birth.length === 10 && end.slice(5) < person.birth.slice(5)
-  return Number(end.slice(0, 4)) - Number(person.birth.slice(0, 4)) - Number(beforeBirthday)
-}
-
 export function directoryIndex(tree: Tree, plan: Plan, branches: BranchIndex, today: string, admin: boolean) {
   const cities = new Map<string, string>()
   const rows = tree.people.map(person => {
     const city = person.city.trim().toLowerCase()
     if (city) cities.set(city, person.city)
-    const age = ageOf(person, today)
+    const age = person.age === undefined ? estimatedAge(person, Number(today.slice(0, 4))) : person.age
     const group = age === null ? "" : ageGroups.find(g => age <= g.max)?.label
     const generation = String(plan.groups.get(person.id)!.depth + 1)
     return { person, city, age, group, generation }
@@ -85,8 +79,6 @@ export function directoryIndex(tree: Tree, plan: Plan, branches: BranchIndex, to
         }
         if (a.age !== b.age) return sort === "young" ? a.age - b.age : b.age - a.age
         if (a.person.deceased !== b.person.deceased) return a.person.deceased ? 1 : -1
-        if (!a.person.deceased && a.person.birth !== b.person.birth)
-          return (sort === "young" ? -1 : 1) * a.person.birth.localeCompare(b.person.birth)
       }
       return (sort === "za" ? -1 : 1) * collator.compare(a.person.name, b.person.name)
     })

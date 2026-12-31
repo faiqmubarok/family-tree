@@ -43,7 +43,7 @@ test("Jarak ke leluhur membedakan sepupu lintas generasi dan keturunan langsung"
 test("Data belum lengkap tidak dianggap bukti beda ibu atau urutan lahir", () => {
   const tree = extend([{ from: "3", to: "a", type: "birth" }])
   const person = tree.people.at(-1)!
-  person.birth = "2000-05-01"
+  person.birth = "2000"
   assert.equal(connection(tree, "8", "a")?.title, "Saudara")
   tree.relations.push({ from: "6", to: "a", type: "birth" })
   assert.equal(connection(tree, "8", "a")?.title, "Saudara seayah")
@@ -51,7 +51,7 @@ test("Data belum lengkap tidak dianggap bukti beda ibu atau urutan lahir", () =>
   assert.equal(connection(tree, "a", "8")?.title, "Saudara seayah")
 })
 
-test("Sapaan ulang tahun mengikuti hubungan pengirim, urutan saudara orang tua dan pasangan", () => {
+test("Sapaan mengikuti hubungan pengirim, urutan saudara orang tua dan pasangan", () => {
   const tree = structuredClone(example)
   const salute = (from: string, to: string, language: "Indonesia" | "Sunda" | "Jawa" = "Indonesia") =>
     explainConnection(tree, from, to)?.options?.[language][0] ?? ""
@@ -73,7 +73,7 @@ test("Sapaan ulang tahun mengikuti hubungan pengirim, urutan saudara orang tua d
   tree.people[5].birth = ""
   assert.equal(salute("8", "5", "Sunda"), "")
   assert.equal(salute("8", "5"), "Om Agus")
-  tree.people[7].birth = "1999-05-20"
+  tree.people[7].birth = "1999"
   assert.equal(salute("10", "8"), "Raka")
   tree.people[6].nickname = "Kak Alya"
   assert.equal(salute("8", "7"), "Kak Alya")

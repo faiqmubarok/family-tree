@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import type { Candidate, likelyDuplicates } from "../services/duplicates"
-import { displayDate } from "../services/dates"
+import { ageLabel } from "../services/dates"
 import { Portrait } from "./portrait"
 import { ProfilePhoto } from "./photo-viewer"
 import { ProfileDetails } from "./profile"
@@ -10,7 +10,7 @@ import { ProfileDetails } from "./profile"
 function CandidateProfile({ candidate }: { candidate: Candidate }) {
   const [preview, setPreview] = useState(false)
   const { person, parents } = candidate
-  const info = [displayDate(person.birth), person.city, person.deceased && "Sudah wafat"].filter(Boolean).join(" · ")
+  const info = [ageLabel(person), person.city].filter(Boolean).join(" · ")
   return <>
     <div className="candidate">
       <Portrait person={person} />

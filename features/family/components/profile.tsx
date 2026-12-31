@@ -31,9 +31,9 @@ import { ProfilePhoto } from "./photo-viewer";
 import { Salutations } from "./salutations";
 import { birthRanks, memorialName, sortChildren } from "../services/lineage";
 import type { Person, Tree } from "../data/family-validation";
-import { explainConnection, label, other, years } from "../services/graph";
+import { explainConnection, label, other } from "../services/graph";
 import type { BranchIndex } from "../services/branches";
-import { displayDate } from "../services/dates";
+import { ageLabel, displayDate } from "../services/dates";
 import { whatsappLink } from "../services/contact";
 import { cn } from "cn";
 
@@ -44,7 +44,6 @@ export function ProfileDetails({ person: p, order }: { person: Person; order?: n
       "Jenis kelamin",
       p.gender === "M" ? "Laki-laki" : p.gender ? "Perempuan" : "",
     ],
-    ["Lahir", [p.birthplace, displayDate(p.birth)].filter(Boolean).join(", ")],
     ["Urutan lahir", order && `Anak ke-${order}`],
     ["Wafat", p.deceased && (displayDate(p.death) || "Ya")],
     ["Lokasi makam", p.burial],
@@ -52,7 +51,6 @@ export function ProfileDetails({ person: p, order }: { person: Person; order?: n
     ["Pekerjaan", p.work],
     ["Pendidikan", p.education],
     ["Nomor HP", p.phone],
-    ["Email", p.email],
     ["Cerita singkat", p.bio],
   ].filter(([, value]) => value);
   return details.length ? (
@@ -119,7 +117,7 @@ export default function Profile({
   ), r => r.type === "birth" && r.from === p.id ? r.to : "", ranks);
   const remove = confirm?.type === "delete-person";
   const relativeId = confirm?.type === "unlink-relation" ? other(confirm.relations[0], p.id) : "";
-  const dates = years(p);
+  const age = ageLabel(p);
   const whatsapp = whatsappLink(p);
   async function copyLink() {
     try {
@@ -182,7 +180,7 @@ export default function Profile({
         <ProfilePhoto key={p.photo} person={p} />
         <div>
           <h2>{memorialName(tree, p)}</h2>
-          {dates && <p>{dates}</p>}
+          {age && <p>{age}</p>}
           {kin && (
             <>
               <strong>

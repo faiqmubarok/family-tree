@@ -3,7 +3,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList, ComboboxTrigger } from "@/components/ui/combobox"
 import { Field, FieldLabel } from "@/components/ui/field"
 import type { Person } from "../data/family-validation"
-import { years } from "../services/graph"
+import { ageLabel } from "../services/dates"
 import { Portrait } from "./portrait"
 
 type Item<T extends string> = { value: T; label: string; search?: string; detail?: string; person?: Person }
@@ -51,14 +51,14 @@ export function PersonSelect({ title, value, people, onChange, empty = "Pilih an
 }) {
   const id = useId()
   const items = useMemo(() => [{ value: "", label: empty }, ...people.map(person => ({
-    value: person.id, label: person.name, person, search: `${person.nickname} ${person.city} ${person.birth}`,
-    detail: [years(person), person.city].filter(Boolean).join(" · "),
+    value: person.id, label: person.name, person, search: `${person.nickname} ${person.city}`,
+    detail: [ageLabel(person), person.city].filter(Boolean).join(" · "),
   }))], [people, empty])
   const selected = portrait && value ? people.find(p => p.id === value) : undefined
   const label = <FieldLabel htmlFor={id}>{title}</FieldLabel>
   return <Field>
     {action ? <div className="person-select-label">{label}{action}</div> : label}
-    <Lookup {...{ title, value, items, onChange, id }} placeholder="Cari nama, kota, atau tahun">
+    <Lookup {...{ title, value, items, onChange, id }} placeholder="Cari nama atau kota">
       {selected && <span className="person-selection"><Portrait person={selected} /><span>{selected.name}</span></span>}
     </Lookup>
   </Field>

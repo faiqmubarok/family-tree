@@ -43,15 +43,9 @@ tanpa Supabase.
 
 ## Penggunaan
 
-- **Nama keluarga**: pindah pohon, ganti nama, lihat statistik dan ulang tahun.
-  Angka di samping nama keluarga menunjukkan jumlah yang berulang tahun hari ini.
-- **Ulang tahun & statistik → Ulang tahun** di menu nama keluarga atau akun: lihat ulang tahun
-  hari ini (WIB), 7 hari ke depan, dan kalender tahunan. Hanya anggota yang
-  masih hidup dengan tanggal lahir lengkap yang muncul. **Kirim ucapan**
-  membuka draf di WhatsApp pribadi Anda. Periksa dan kirim sendiri, atau
-  gunakan **Salin ucapan** bila nomor HP kerabat tidak tersedia. Sapaan mengikuti
-  hubungan dengan profil Anda dan bahasa pilihan. Jika sapaan dalam bahasa itu
-  tidak bisa dipastikan, aplikasi memakai ucapan netral.
+- **Usia**: kartu, profil dan daftar menampilkan perkiraan usia dari selisih
+  tahun ini (WIB) atau tahun wafat dengan tahun lahir. Angka dapat berbeda
+  satu tahun dari usia sebenarnya. Tahun lahir tetap bisa disimpulkan dari usia.
 - **Menu akun → Preferensi sapaan**: pilih Sunda (awal), Jawa, atau Indonesia.
   Pilihan tersimpan per profil di peramban ini. Buka bagian sapaan di profil
   atau Cari hubungan untuk melihat variasi bahasa lain. Sapaan sepupu mengikuti
@@ -60,7 +54,7 @@ tanpa Supabase.
   sapaan Jawa mengikuti urutan mereka (Mbah De atau Mbah Lik), atau Mbah jika
   urutannya belum diketahui. Sapaan juga mencakup sepupu orang tua, saudara
   buyut, keturunan sepupu, dan pasangan kerabat.
-- **Ulang tahun & statistik → Statistik**: lihat jumlah anggota, generasi, dan
+- **Statistik keluarga** di menu nama keluarga atau akun: lihat jumlah anggota, generasi, dan
   anggota yang sudah wafat. Di **Kelengkapan data** (admin), pilih kategori yang belum lengkap
   untuk membuka daftar anggota terkait. Domisili dihitung untuk anggota yang
   masih hidup, tanggal wafat untuk yang sudah wafat, dan tanggal yang hanya
@@ -72,14 +66,14 @@ tanpa Supabase.
   Tambahkan relasi angkat/tiri secara eksplisit bila diperlukan. Untuk mengubah
   hubungan, lepas tautannya dari profil, lalu hubungkan ulang.
 - **Nama serupa**: periksa profil yang disarankan saat mengetik. Jika ada
-  kecocokan tambahan, misalnya tanggal lahir atau orang tua, admin dapat
+  kecocokan tambahan, misalnya tahun lahir atau orang tua, admin dapat
   meninjau sebelum menyimpan. Pilih profil lama untuk menghubungkannya atau
   tetap buat profil terpisah jika orangnya berbeda. Nama yang sama diperbolehkan.
 - **Urutan lahir**: admin bisa mengisi nomor atau mengosongkannya untuk menghitung
-  otomatis berdasarkan tanggal lahir anak kandung dari pasangan yang sama,
+  otomatis berdasarkan tahun lahir anak kandung dari pasangan yang sama,
   termasuk yang telah wafat. Angka otomatis mengikuti data yang tercatat.
   Untuk kembar atau data yang belum lengkap, isi manual. Nomor yang sama atau
-  bertentangan dengan tanggal lahir ditandai saat mengedit.
+  bertentangan dengan tahun lahir ditandai saat mengedit.
 - **Nama anggota yang wafat**: admin bisa memilih bin/binti dari ayah kandung,
   mengisi nama ayah tanpa membuat profil, atau menonaktifkan tambahan tersebut.
   Pratinjau dan profil memakai nama tampilan tanpa mengubah nama asli.
@@ -91,8 +85,8 @@ tanpa Supabase.
   Pemotongan hanya mengubah avatar. Ketuk foto di profil untuk membuka gambar
   utuh yang sudah dikompresi. Cubit, ketuk dua kali, gulir, atau gunakan tombol
   zoom, lalu geser gambar. Foto lama hanya tersedia dalam potongan sebelumnya.
-- **Tanggal lahir dan wafat**: pilih tahun dan bulan di atas kalender, lalu
-  pilih tanggal. Gunakan tombol **Hanya tahun** bila tanggal tidak diketahui.
+- **Tahun lahir dan tanggal wafat**: isi tahun lahir empat digit atau kosongkan
+  bila belum diketahui. Tanggal wafat lengkap tetap dapat dipilih melalui kalender.
   Kolom pendidikan menyediakan pilihan jenjang. Untuk nomor HP, pilih negara
   (default Indonesia) dan masukkan nomor lokal, misalnya `0812 3456 7890`.
   Nomor disimpan sebagai `+6281234567890`. Kolom ini boleh kosong.
@@ -100,7 +94,7 @@ tanpa Supabase.
 - **Daftar**: buka profil, cari nama, atau edit tanpa meninggalkan daftar.
   Gabungkan filter jenis kelamin, status, generasi, usia, domisili, dan cabang.
   Generasi mengacu pada pohon penuh. Pengurutan usia menggunakan usia saat
-  wafat bagi yang sudah wafat, tanda ± untuk perkiraan, dan menempatkan usia
+  wafat bagi yang sudah wafat, tanda untuk perkiraan, dan menempatkan usia
   yang tidak diketahui di akhir. Filter daftar terpisah dari tampilan pohon.
   Gunakan **Opsi profil → Lihat di pohon** untuk memusatkan kanvas pada anggota itu.
 - **Pohon**: tarik bidang kosong untuk menjelajah. Gulir atau cubit untuk zoom.
@@ -129,12 +123,13 @@ tanpa Supabase.
   hubungan dengan Anda jika akun terhubung ke profil. **Lihat hubungan** akan
   keluar dari fokus cabang bila jalur melewati anggota di luar cabang.
 - **Ekspor**: PNG dan cetak/PDF mengikuti pohon yang ditampilkan. Di HP,
-  buka menu nama keluarga. Cadangan JSON admin mencakup seluruh pohon aktif
+  buka menu nama keluarga. Cadangan JSON khusus pemilik mencakup seluruh pohon aktif
   dan foto unggahan, tanpa akun atau riwayat. Pemulihan mengganti pohon aktif.
   Cadangan memuat data pribadi; simpan di tempat privat.
 - **Menu akun → Profil saya → Edit profil saya**: anggota yang sudah masuk
   bisa memperbarui biodata dan foto profil yang terhubung ke undangannya.
-  Email kontak terlihat oleh keluarga. Untuk mengganti email login, pilih
+  Email kontak dan tahun lahir hanya tersedia bagi pemilik profil, admin dan
+  pemilik silsilah untuk pengelolaan. Untuk mengganti email login, pilih
   **Ganti email masuk** di menu akun.
 - **Menu akun**: mode gelap, serta riwayat 100 perubahan terbaru dan kelola akses untuk admin.
   Perubahan pada anggota atau kolom berbeda digabung otomatis. Bila dua orang
@@ -266,6 +261,13 @@ Supabase; tombol dalam pratinjau hanya contoh. Resend mengirim melalui SMTP.
 Alamat email di profil silsilah saja tidak memberikan akses.
 
 ## Penyimpanan dan verifikasi
+
+Migrasi `20261231000000_birth_year_only` menghapus tempat lahir serta hari
+dan bulan kelahiran secara permanen dari pohon aktif. Rilis aplikasi yang
+mendukung format baru sebelum menerapkan migrasi. Versi lama yang mengharuskan
+tempat lahir tidak dapat membaca pohon sesudah migrasi. Pemulihan cadangan
+lama menyaring data tersebut sebelum penyimpanan. Berkas cadangan terdahulu
+dan salinan dari penyedia layanan memiliki masa simpan masing-masing.
 
 PostgreSQL menyimpan graf, koordinat dan versi tiap pohon sebagai JSONB di
 `Family`. Penulisan revisi dan pencatatan perubahan atomik. Foto unggahan

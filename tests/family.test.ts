@@ -32,16 +32,16 @@ test("Edit kolom lain tidak membuang nilai lama pendidikan dan nomor HP", () => 
   assert.equal(schema.safeParse({ ...edited, country: "ID", phone: "salah" }).success, false)
 })
 
-test("Kalender menjaga 29 Februari, tahun saja, dan urutan lahir–wafat", () => {
+test("Kelahiran hanya menerima tahun, wafat tetap menerima tanggal lengkap", () => {
   const schema = memberSchema()
-  const data = { ...example.people[0], country: "ID", birth: "2000-02-29", death: "2000" }
-  assert.equal(displayDate(schema.parse(data).birth, false), "29 Februari")
+  const data = { ...example.people[0], country: "ID", birth: "2000", death: "2000-02-29" }
+  assert.equal(displayDate(schema.parse(data).death), "29 Februari 2000")
   assert.equal(displayDate("1942"), "1942")
   assert.equal(displayDate("1998-08-17"), "17 Agustus 1998")
-  for (const birth of ["1900-02-29", "1999-04-31", "2001", "1998-13-01", "9999-01-01"]) {
+  for (const birth of ["2000-02-29", "1999-04-31", "2001", "1998-13-01", "9999", "0000", "20"]) {
     assert.equal(schema.safeParse({ ...data, birth }).success, false)
   }
-  assert.equal(schema.safeParse({ ...data, death: "2000-02-28" }).success, false)
+  assert.equal(schema.safeParse({ ...data, death: "2000-02-30" }).success, false)
   assert.equal(schema.safeParse({ ...data, death: "9999-01-01" }).success, false)
 })
 

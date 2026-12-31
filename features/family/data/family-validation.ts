@@ -19,8 +19,9 @@ export const profileFields = z.object({
   name: short.min(1, "Isi nama anggota."),
   nickname: short,
   gender: z.enum(["M", "F", ""]),
-  birth: date,
-  birthplace: short,
+  birth: z.string().trim().refine(value => !value ||
+    (/^\d{4}$/.test(value) && value !== "0000" && value <= todayISO().slice(0, 4)),
+  "Masukkan tahun lahir empat digit yang tidak melebihi tahun ini."),
   city: short,
   work: short,
   education: short,
@@ -42,13 +43,14 @@ export const personSchema = z.object({
   position: z.object({ x: z.number().min(-1e7).max(1e7), y: z.number().min(-1e7).max(1e7) }).optional(),
 }).refine(p => p.lineage !== "manual" || !!p.fatherName, {
   path: ["fatherName"], message: "Isi nama ayah atau pilih tanpa bin/binti.",
-}).refine(p => !p.death || p.deceased && (!p.birth || p.birth <= p.death.padEnd(10, "9")), {
+}).refine(p => !p.death || p.deceased && (!p.birth || p.birth <= p.death.slice(0, 4)), {
   path: ["death"], message: "Tanggal wafat tidak boleh mendahului kelahiran.",
 })
 
-export type Person = z.infer<typeof personSchema>
+// Hasil perhitungan server hanya untuk tampilan, tidak ikut disimpan.
+export type Person = z.infer<typeof personSchema> & { age?: number | null; cohort?: number }
 export const blank: Person = {
-  id: "", name: "", nickname: "", gender: "", birth: "", birthplace: "",
+  id: "", name: "", nickname: "", gender: "", birth: "",
   birthOrder: "", lineage: "auto", fatherName: "",
   deceased: false, death: "", burial: "", city: "", work: "", education: "",
   phone: "", email: "", bio: "", photo: "",
@@ -98,12 +100,17 @@ export const treeSchema = z.object({
   }
   if (people.some(p => cycle(p.id))) fail("Anggota tidak bisa menjadi leluhur dari dirinya sendiri.")
 })
-export type Tree = z.infer<typeof treeSchema>
+export type Tree = Omit<z.infer<typeof treeSchema>, "people"> & { people: Person[] }
+// Hanya untuk pembacaan data lama dan pemulihan cadangan. Skema akhir
+// membuang kolom yang sudah dihapus sebelum data dipakai atau disimpan.
+export const storedTreeSchema = z.looseObject({
+  people: z.array(z.looseObject({ birth: date.transform(value => value.slice(0, 4)) })).max(5000),
+}).pipe(treeSchema)
 export const updateSchema = z.object({
   id: familyId, revision: z.int().nonnegative(), tree: treeSchema, summary: short.min(1),
 })
 export type Update = z.infer<typeof updateSchema>
-export type Snapshot = Pick<Update, "tree" | "revision">
+export type Snapshot = { tree: Tree; revision: number; asOfYear?: number }
 
 export const profileUpdateSchema = z.strictObject({
   personId: id,

@@ -8,12 +8,14 @@ export const getTree = (id: FamilyId) =>
 export const getRevision = (id: FamilyId) =>
   db.family.findUniqueOrThrow({ where: { id }, select: { revision: true } })
 
-export const saveRevision = (tx: Prisma.TransactionClient, actor: string, { id, tree, revision, summary }: Update) =>
-  tx.family.update({
+export async function saveRevision(tx: Prisma.TransactionClient, actor: string, { id, tree, revision, summary }: Update) {
+  const saved = await tx.family.update({
     where: { id, revision },
     data: { tree, revision: { increment: 1 }, changes: { create: { actor, summary } } },
-    select: { revision: true, tree: true },
+    select: { revision: true },
   })
+  return { revision: saved.revision, tree }
+}
 
 export const changes = (familyId: FamilyId) =>
   db.change.findMany({ where: { familyId }, take: 100, orderBy: { id: "desc" } })

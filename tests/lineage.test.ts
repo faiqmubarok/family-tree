@@ -58,12 +58,10 @@ test("Urutan per pasangan mengikuti kelahiran, termasuk anak wafat, tanpa anak a
   assert.equal(birthRanks(other).get("b")?.order, 0)
 })
 
-test("Tanggal ambigu tidak ditebak dan urutan manual digunakan untuk sapaan saudara orang tua", () => {
+test("Tahun yang sama tidak ditebak dan urutan manual digunakan untuk sapaan saudara orang tua", () => {
   const tree = structuredClone(example)
   const [a, b, c] = tree.people.slice(6, 9)
-  a.birth = "2000-01-01"
-  b.birth = "2000"
-  c.birth = "2000-02-01"
+  a.birth = b.birth = c.birth = "2000"
   const ranks = birthRanks(tree)
   assert.deepEqual([a,b,c].map(p => ranks.get(p.id)?.order), [0,0,0])
   const father = tree.people[2], aunt = tree.people[5]
@@ -76,7 +74,7 @@ test("Tanggal ambigu tidak ditebak dan urutan manual digunakan untuk sapaan saud
   assert.match(birthRanks(tree).get("6")!.warning, /Nomor/)
   aunt.birthOrder = "1"
   aunt.birth = "1979"
-  assert.match(birthRanks(tree).get("6")!.warning, /tanggal lahir/)
+  assert.match(birthRanks(tree).get("6")!.warning, /tahun lahir/)
 })
 
 test("Nasab hanya dari ayah kandung, nama manual tidak memerlukan profil dan bisa diurungkan", () => {

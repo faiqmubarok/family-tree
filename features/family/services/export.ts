@@ -1,6 +1,6 @@
 import { getNodesBounds, type Node } from "@xyflow/react"
 import { z } from "zod"
-import { treeSchema, type FamilyId, type Tree } from "../data/family-validation"
+import { storedTreeSchema, type FamilyId, type Tree } from "../data/family-validation"
 import { fetchPhoto, upload } from "../api/use-family"
 
 async function encodePhoto(id: string, full: boolean) {
@@ -58,7 +58,7 @@ export async function exportTree(tree: Tree, type: "image" | "pdf" | "backup", n
 }
 
 const backupSchema = z.object({
-  tree: treeSchema, photos: z.record(z.uuid(), z.base64().max(1500000)),
+  tree: storedTreeSchema, photos: z.record(z.uuid(), z.base64().max(1500000)),
   avatars: z.record(z.uuid(), z.base64().max(30000)).default({}),
 })
 export async function restoreTree(id: FamilyId, file: File) {

@@ -34,7 +34,7 @@ export function LanguageSetting({ language, change }: ReturnType<typeof useLangu
     <FieldLabel htmlFor="language">Bahasa sapaan utama</FieldLabel>
     <Choice id="language" title="Bahasa sapaan utama" value={language} onChange={change}
       items={languages.map(value => ({ value, label: value }))} />
-    <small>Berlaku untuk profil, pencarian hubungan, dan ucapan ulang tahun di perangkat ini.</small>
+    <small>Berlaku untuk profil dan pencarian hubungan di perangkat ini.</small>
   </Field>
 }
 

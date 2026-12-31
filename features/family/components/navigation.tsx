@@ -3,7 +3,7 @@ import { useTheme } from "next-themes"
 import { signOut } from "@/features/access/api/auth"
 import { Brand } from "@/components/brand"
 import {
-  ArrowLeft, CalendarDays, Check, ChevronDown, DatabaseBackup, Download, FileImage, FileUp, GitBranch, History,
+  ArrowLeft, ChartColumn, Check, ChevronDown, DatabaseBackup, Download, FileImage, FileUp, GitBranch, History,
   Layers, List, LogOut, Moon, Network, Pencil, Plus, Printer, Route, Search, Shield, Sun,
   UserRound, Mail, X, Languages,
 } from "lucide-react"
@@ -15,7 +15,8 @@ import {
   DropdownMenuItem as Item, DropdownMenuGroup as Group, DropdownMenuLabel as Label,
   DropdownMenuSeparator as Divider,
 } from "@/components/ui/dropdown-menu"
-import { matches, years } from "../services/graph"
+import { matches } from "../services/graph"
+import { ageLabel } from "../services/dates"
 import { Portrait } from "./portrait"
 import type { Person, Tree } from "../data/family-validation"
 import { roleLabels, type Account } from "@/features/access/data/access-validation"
@@ -69,7 +70,7 @@ function MemberSearch({ people, go }: { people: Person[]; go: (id: string) => vo
         {!results.length && <p>Nama tidak ditemukan.</p>}
         {results.map((p,i) => <button role="option" id={`member-${i}`} key={p.id}
           aria-selected={i === index} onMouseDown={e => e.preventDefault()} onClick={() => choose(p)}>
-          <Portrait person={p} /><span className="truncate">{p.name}</span><small>{years(p)}</small>
+          <Portrait person={p} /><span className="truncate">{p.name}</span><small>{ageLabel(p)}</small>
         </button>)}
       </div>}
     </div>
@@ -78,28 +79,25 @@ function MemberSearch({ people, go }: { people: Person[]; go: (id: string) => vo
 
 type HeaderProps = {
   sync: string
-  tree: Tree; account: Account; mine?: Person; list: boolean; birthdayCount: number
+  tree: Tree; account: Account; mine?: Person; list: boolean
   show: (panel: Panel) => void; go: (id: string) => void; download: (type: "image" | "backup" | "pdf") => void
 }
 
-export function Header({ tree, account, mine, show, go, download, list, birthdayCount, sync }: HeaderProps) {
+export function Header({ tree, account, mine, show, go, download, list, sync }: HeaderProps) {
   const { resolvedTheme, setTheme } = useTheme()
   const owner = account.role === "OWNER"
   const dark = resolvedTheme === "dark"
-  const count = birthdayCount > 0 && <span className="birthday-count" title={`${birthdayCount} ulang tahun hari ini`}>
-    {birthdayCount}<span className="sr-only"> ulang tahun hari ini</span>
-  </span>
   return <header className="topbar">
     <Brand responsive />
     <Separator orientation="vertical" />
     <Menu>
-      <Trigger className="family-menu"><span className="truncate">{tree.title}</span>{count}
+      <Trigger className="family-menu"><span className="truncate">{tree.title}</span>
         {sync && <span role="status" title={sync} className="size-2 shrink-0 rounded-full bg-muted-foreground">
           <span className="sr-only">{sync}</span></span>}<ChevronDown /></Trigger>
       <Content align="start">
         <Group><Label>Pohon keluarga</Label>
           {sync && <Label>{sync}</Label>}
-          <Item onClick={() => show("stats")}><CalendarDays />Ulang tahun & statistik{count}</Item>
+          <Item onClick={() => show("stats")}><ChartColumn />Statistik keluarga</Item>
           {account.admin && <><Item className="mobile-export" disabled={list || !tree.people.length} onClick={() => download("image")}><FileImage />Simpan PNG</Item>
           <Item className="mobile-export" disabled={list || !tree.people.length} onClick={() => download("pdf")}><Printer />Cetak / PDF</Item></>}
           {owner && <><Item className="mobile-export" onClick={() => download("backup")}><DatabaseBackup />Cadangkan data</Item>
@@ -131,7 +129,7 @@ export function Header({ tree, account, mine, show, go, download, list, birthday
           <Divider />
           {mine && <Item onClick={() => go(mine.id)}><UserRound />Profil saya</Item>}
           {!account.local && <Item onClick={() => show("email")}><Mail />Ganti email masuk</Item>}
-          <Item onClick={() => show("stats")}><CalendarDays />Ulang tahun & statistik{count}</Item>
+          <Item onClick={() => show("stats")}><ChartColumn />Statistik keluarga</Item>
           {account.admin && <>
             <Item onClick={() => show("access")}><Shield />Kelola akses</Item>
             <Item onClick={() => show("history")}><History />Riwayat perubahan</Item>

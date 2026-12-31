@@ -206,10 +206,6 @@ svg.lucide { width: 19px; height: 19px; stroke-width: 1.9; flex-shrink: 0; }
 .topbar > [data-slot="separator"] { height: 30px; align-self: center; }
 .family-menu { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: min(25vw, 35.5vw - 240px); height: 44px; font-size: 16px; font-weight: 700; letter-spacing: -.025em; }
 .family-menu svg, .filter svg:last-child { width: 16px; color: var(--muted-foreground); }
-.birthday-count {
-  flex: none; padding-inline: 6px; min-width: 22px; line-height: 22px; text-align: center;
-  border-radius: 12px; background: var(--primary); color: var(--primary-foreground); font-size: 12px; font-weight: 700;
-}
 .actions, .row { display: flex; gap: 12px; align-items: center; }
 .actions { margin-left: auto; }
 .actions [data-slot="button"], .actions .export { height: 42px; font-weight: 650; }
@@ -522,33 +518,14 @@ svg.lucide { width: 19px; height: 19px; stroke-width: 1.9; flex-shrink: 0; }
 .relative-row button[data-size=icon] { min-width: 44px; min-height: 44px; }
 small { display: block; font-size: 12px; font-weight: 500; }
 .confirm { background: var(--muted); padding: 16px; border-radius: 12px; }
-.family-stats.popup { padding-top: 18px; overflow: hidden; grid-template-rows: minmax(0, 1fr); }
-.family-stats [data-slot=dialog-close] { top: 20px; width: 44px; height: 44px; padding: 0; }
-.family-stats [data-slot=tabs] { min-height: 0; gap: 18px; }
-.family-stats [data-slot=tabs-list] { width: calc(100% - 46px); height: 48px; flex-shrink: 0; }
-.family-stats [data-slot=tabs-trigger] { color: var(--muted-foreground); font-weight: 650; }
-.family-stats [data-slot=tabs-trigger][data-active] { color: var(--primary); background: var(--background); }
-.family-stats [data-slot=tabs-content] { overflow: auto; overscroll-behavior: contain; padding: 6px; margin: -6px; }
-.family-stats [data-slot=tabs-content][inert] { display: none; }
 .family-totals { font-variant-numeric: tabular-nums; }
 .family-totals > div { display: flex; justify-content: space-between; gap: 12px; padding-block: 8px; }
 .family-totals dd { font-weight: 700; }
 .family-totals + .completeness { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 18px; }
-.birthdays:not([hidden]), .completeness, .suggestions, .duplicate-check section { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
-.birthday-row, .birthday-row > button:first-child, .candidate { display: flex; align-items: center; gap: 12px; text-align: left; }
-.birthday-row > button:first-child { min-width: 0; min-height: 48px; flex: 1; }
-.birthday-row > span { text-align: right; font-weight: 650; flex: none; }
-.birthday-row small, .candidate small { margin-top: 3px; }
-.birthdays > div > h3 { margin: 10px 0; }
-.birthdays > button { color: var(--primary); justify-content: start; padding: 0; }
-.birthdays > button svg:last-child { margin-left: auto; }
-.birthday-row [data-slot=button] { padding-inline: 10px; min-height: 44px; }
-.birthday-row:has(.manual-greeting) { flex-wrap: wrap; }
-.manual-greeting { width: 100%; white-space: pre-line; }
-.birthday-calendar { max-height: 36dvh; overflow: auto; }
-.birthday-calendar button { display: grid; width: 100%; grid-template-columns: 112px 1fr; text-align: left; padding-block: 11px; }
-.birthday-calendar button:focus-visible { outline-offset: -3px; }
-.birthday-calendar button:hover, .birthday-row button:first-child:hover, .completeness button:enabled:hover { color: var(--primary); }
+.completeness, .suggestions, .duplicate-check section { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.candidate { display: flex; align-items: center; gap: 12px; text-align: left; }
+.candidate small { margin-top: 3px; }
+.completeness button:enabled:hover { color: var(--primary); }
 .completeness { gap: 6px; font-variant-numeric: tabular-nums; }
 .completeness button { display: grid; gap: 6px; padding-block: 8px; text-align: left; }
 .completeness button > span { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
@@ -649,10 +626,6 @@ small { display: block; font-size: 12px; font-weight: 500; }
   .profile-actions, .photo-upload { gap: 8px; }
   .photo-editor button[data-slot=button], .connection > button { min-height: 44px; }
   .date-row { grid-template-columns: 1fr; }
-}
-@media (max-width: 440px) {
-  .birthday-row:has([data-slot=button]) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  .birthday-row [data-slot=button] { justify-self: start; margin-left: 52px; }
 }
 @media (max-width: 374px) {
   .views [data-slot=toggle-group-item] { font-size: 0; gap: 0; }

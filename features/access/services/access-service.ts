@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto"
 import { RequestError } from "@/lib/api"
 import { accountSession } from "@/lib/auth"
 import { siteUrl, authReady } from "@/lib/supabase"
-import { treeSchema } from "@/features/family/data/family-validation"
+import { storedTreeSchema } from "@/features/family/data/family-validation"
 import type { AccessAction, AccessEntry, AccessResult, Account } from "../data/access-validation"
 import { accessStore, withFamilyLock, type AccessStore } from "./repository"
 import { permits } from "./permissions"
@@ -33,7 +33,7 @@ export async function changeAccess(actor: Account, action: AccessAction): Promis
     await checkActor(store, actor)
     const target = await store.byPerson(personId)
     if (!permits(actor, action, target ?? undefined)) throw new RequestError("Perubahan akses ini tidak diizinkan.", 403)
-    const family = treeSchema.parse((await store.family()).tree)
+    const family = storedTreeSchema.parse((await store.family()).tree)
     const person = family.people.find(p => p.id === personId)
     if (!person) throw new RequestError("Anggota tidak ditemukan.", 404)
     const log = (verb: string) => store.log(actor.email, `${verb}: ${person.name}`)

@@ -11,7 +11,8 @@ import { RequestError } from "@/lib/api"
 import { applyOperation, revisionConflict } from "./operations"
 import type { Patch } from "../data/operation-validation"
 import type { AccessStore } from "@/features/access/services/repository"
-import { profileFields, type Tree, type FamilyId, type ProfileUpdate, type Update, treeSchema } from "../data/family-validation"
+import { profileFields, type Tree, type FamilyId, type ProfileUpdate, type Update, treeSchema, storedTreeSchema } from "../data/family-validation"
+import { familyView } from "./family-view"
 import { parseMobile } from "../data/member-validation"
 import { photoError } from "../data/photo-validation"
 import * as repo from "./repository"
@@ -19,7 +20,11 @@ import * as repo from "./repository"
 export async function readFamily(id: FamilyId) {
   const snapshot = await repo.getTree(id)
   if (!snapshot) throw new RequestError("Pohon belum tersedia. Jalankan npm run db:setup.", 404)
-  return { revision: snapshot.revision, tree: treeSchema.parse(snapshot.tree) }
+  return { revision: snapshot.revision, tree: storedTreeSchema.parse(snapshot.tree) }
+}
+
+export async function readFamilyFor(actor: Account, id: FamilyId) {
+  return familyView(actor, await readFamily(id))
 }
 
 export async function updateFamily(actor: Account, update: Update, restore = false) {
@@ -38,12 +43,13 @@ export async function updateFamily(actor: Account, update: Update, restore = fal
     await checkActor(store, actor)
     const family = await store.family()
     if (family.revision !== update.revision) throw revisionConflict(family.revision)
-    const before = treeSchema.parse(family.tree)
+    const before = storedTreeSchema.parse(family.tree)
     if ((restore && actor.role !== "OWNER") || !canWriteTree(actor.role, before, update.tree))
       throw new RequestError("Hanya pemilik yang dapat mengganti pohon atau namanya.", 403)
-    if (isDeepStrictEqual(before, update.tree)) return { tree: before, revision: family.revision }
+    if (isDeepStrictEqual(before, update.tree)) return familyView(actor, { tree: before, revision: family.revision })
     await reconcileAccess(store, actor, before, update.tree)
-    return repo.saveRevision(tx, actor.email, { ...update, summary: restore ? "Pulihkan cadangan" : "Perubahan pohon (versi lama)" })
+    const saved = await repo.saveRevision(tx, actor.email, { ...update, summary: restore ? "Pulihkan cadangan" : "Perubahan pohon (versi lama)" })
+    return familyView(actor, saved)
   })
 }
 
@@ -88,7 +94,7 @@ export function patchFamily(actor: Account, patch: Patch, own = false, receipt =
     await checkActor(store, actor)
     const family = await store.family()
     if (patch.revision > family.revision) throw revisionConflict(family.revision)
-    const before = treeSchema.parse(family.tree)
+    const before = storedTreeSchema.parse(family.tree)
     if (own) {
       if (operation.type !== "update-person" || operation.personId !== actor.personId ||
         !before.people.some(p => p.id === actor.personId && !p.deceased) ||
@@ -101,7 +107,7 @@ export function patchFamily(actor: Account, patch: Patch, own = false, receipt =
     } else if (!actor.admin) throw new RequestError("Akses admin diperlukan.", 403)
     const result = applyOperation(before, operation, family.revision)
     const { tree, summary, inverse } = result
-    if (!inverse) return { tree, revision: family.revision }
+    if (!inverse) return familyView(actor, { tree, revision: family.revision })
     if (!own && !canWriteTree(actor.role, before, tree)) throw new RequestError("Perubahan ini tidak diizinkan.", 403)
     const previous = new Map(before.people.map(p => [p.id, p]))
     for (const p of tree.people) {
@@ -115,7 +121,8 @@ export function patchFamily(actor: Account, patch: Patch, own = false, receipt =
       (operation.type === "update-person" && operation.changes.deceased))
       await reconcileAccess(store, actor, before, tree, patch.replay)
     const saved = await repo.saveRevision(tx, actor.email, { id: patch.id, revision: family.revision, tree, summary })
-    return { ...saved, inverse, summary }
+    const view = familyView(actor, saved)
+    return own ? view : { ...view, inverse, summary }
   })
 }
 
@@ -128,7 +135,7 @@ export async function updateOwnProfile(actor: Account, update: ProfileUpdate, fi
     await checkActor(store, actor)
     const family = await store.family()
     if (family.revision !== update.revision) throw revisionConflict(family.revision)
-    const tree = treeSchema.parse(family.tree)
+    const tree = storedTreeSchema.parse(family.tree)
     const person = tree.people.find(p => p.id === actor.personId)
     if (!person || person.deceased) throw new RequestError("Profil Anda tidak tersedia.", 403)
     const { phone } = update.fields
@@ -139,11 +146,12 @@ export async function updateOwnProfile(actor: Account, update: ProfileUpdate, fi
     const original = { ...person }
     Object.assign(person, update.fields)
     person.photo = photo?.key ?? (update.removePhoto ? "" : person.photo)
-    if (isDeepStrictEqual(original, person)) return { tree, revision: family.revision }
+    if (isDeepStrictEqual(original, person)) return familyView(actor, { tree, revision: family.revision })
     treeSchema.parse(tree)
-    return repo.saveRevision(tx, actor.email, {
+    const saved = await repo.saveRevision(tx, actor.email, {
       id: "family", tree, revision: family.revision, summary: `Edit profil sendiri: ${person.name}`.slice(0, 120),
     })
+    return familyView(actor, saved)
   })
   return file ? withPhoto("family", file, save) : save()
 }

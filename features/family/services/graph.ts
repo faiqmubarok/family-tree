@@ -60,11 +60,5 @@ export function linkPerson(tree: Tree, person: Person, anchor: string, choice: L
 }
 
 export function matches(person: Person, text: string) {
-  return `${person.name} ${person.nickname} ${person.city} ${person.birth}`.toLowerCase().includes(text.trim().toLowerCase())
-}
-
-export function years(person: Person) {
-  const start = person.birth.slice(0, 4)
-  if (!person.deceased) return start
-  return `${start || "?"} – ${person.death.slice(0, 4) || "Wafat"}`
+  return `${person.name} ${person.nickname} ${person.city}`.toLowerCase().includes(text.trim().toLowerCase())
 }

@@ -27,6 +27,5 @@ export const example = treeSchema.parse({
   people: entries.map(([name, gender, birth, city, work, death], i) => ({
     ...blank, id: String(i + 1), name, nickname: name.split(" ")[0],
     gender, birth, city, work, deceased: !!death, death: death ?? "",
-    birthplace: i < 6 ? "Yogyakarta" : city,
   })),
 })

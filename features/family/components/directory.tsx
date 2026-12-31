@@ -9,7 +9,7 @@ import type { Tree } from "../data/family-validation"
 import type { Plan } from "../services/layout"
 import type { BranchIndex } from "../services/branches"
 import { directoryIndex, emptyFilters, sortOptions, type Filters } from "../services/directory"
-import { years } from "../services/graph"
+import { ageLabel } from "../services/dates"
 import { Choice, Lookup } from "./choice"
 import { Portrait } from "./portrait"
 
@@ -32,7 +32,6 @@ export default memo(function Directory({ tree, plan, branches, today, open, edit
   const index = useMemo(() => directoryIndex(tree, plan, branches, today, admin), [tree, plan, branches, today, admin])
   const selected = fields.filter(({ key }) => filters[key])
   const rows = useMemo(() => index.select(filters, term, sort), [index, filters, term, sort])
-  const showAge = !!filters.age || sort === "young" || sort === "old"
   const total = tree.people.length
   function clear() { setTerm(""); setFilters(emptyFilters) }
   return <section className="directory" aria-labelledby="member-count">
@@ -69,7 +68,7 @@ export default memo(function Directory({ tree, plan, branches, today, open, edit
                 ? <Lookup {...props} placeholder={`Cari ${title.toLowerCase()}`} /> : <Choice {...props} />}
             </Field>
           })}
-          {draft.age && <small>Usia dihitung hingga hari ini atau saat wafat. Jika hanya ada tahun, usia berupa perkiraan.</small>}
+          {draft.age && <small>Usia diperkirakan dari selisih tahun lahir dengan tahun ini atau tahun wafat.</small>}
         </FieldGroup>
         <div className="row">
           <Button variant="outline" onClick={() => setDraft(emptyFilters)}>Atur ulang</Button>
@@ -84,22 +83,22 @@ export default memo(function Directory({ tree, plan, branches, today, open, edit
       <TableHeader>
         <TableRow>
           <TableHead scope="col">Nama</TableHead>
-          <TableHead scope="col">{showAge ? "Usia" : "Tahun lahir"}</TableHead>
+          <TableHead scope="col">Usia</TableHead>
           <TableHead scope="col">Domisili</TableHead>
           <TableHead scope="col">Pekerjaan</TableHead>
           <TableHead scope="col"><span className="sr-only">Profil</span></TableHead>
         </TableRow>
       </TableHeader>
-      <TableBody>{rows.map(({ person: p, age }) => {
-        const ageText = age === null ? "" : `${p.birth.length === 4 || p.death.length === 4 ? "±" : ""}${age} tahun${p.deceased ? " saat wafat" : ""}`
+      <TableBody>{rows.map(({ person: p }) => {
+        const ageText = ageLabel(p)
         return <TableRow key={p.id}>
           <TableCell>
             <button type="button" className="directory-person" onClick={() => open(p.id)}>
               <Portrait person={p} />
-              <span>{p.name}<small>{[showAge ? ageText : years(p), p.city].filter(Boolean).join(" · ")}</small></span>
+              <span>{p.name}<small>{[ageText, p.city].filter(Boolean).join(" · ")}</small></span>
             </button>
           </TableCell>
-          <TableCell>{(showAge ? ageText : p.birth.slice(0, 4)) || "-"}</TableCell>
+          <TableCell>{ageText || "-"}</TableCell>
           <TableCell>{p.city || "-"}</TableCell>
           <TableCell>{p.work || "-"}</TableCell>
           <TableCell>{edit ? <Button variant="ghost" size="icon" aria-label={`Edit ${p.name}`} onClick={() => edit(p.id)}>
