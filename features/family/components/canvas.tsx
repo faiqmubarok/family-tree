@@ -13,6 +13,7 @@ import { Portrait } from "./portrait"
 import Branches from "./branches"
 import { arrange, card, sharedPositions, visibleBranches, type Plan, type Point } from "../services/layout"
 import { years } from "../services/graph"
+import { shortName } from "../services/lineage"
 import type { Person, Tree } from "../data/family-validation"
 
 type ProfileNode = Node<{ person: Person; mine: boolean; highlight: boolean; dim: boolean }, "person">
@@ -21,7 +22,7 @@ const nodeTypes = {
     return <div className="person" data-active={data.highlight} data-dim={data.dim}>
       {data.mine && <span className="mine">Anda</span>}
       <Portrait person={data.person} badge />
-      <strong title={data.person.name}>{data.person.name}</strong>
+      <strong title={data.person.name}>{shortName(data.person)}</strong>
       <span className="years">{years(data.person) || data.person.nickname || "-"}</span>
     </div>
   }),

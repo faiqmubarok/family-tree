@@ -5,7 +5,7 @@ import { Brand } from "@/components/brand"
 import {
   ArrowLeft, CalendarDays, Check, ChevronDown, DatabaseBackup, Download, FileImage, FileUp, GitBranch, History,
   Layers, List, LogOut, Moon, Network, Pencil, Plus, Printer, Route, Search, Shield, Sun,
-  UserRound, Mail, X,
+  UserRound, Mail, X, Languages,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
@@ -20,7 +20,7 @@ import { Portrait } from "./portrait"
 import type { Person, Tree } from "../data/family-validation"
 import { roleLabels, type Account } from "@/features/access/data/access-validation"
 
-export type Panel = "profile" | "add" | "edit" | "connection" | "rename" | "history" | "access" | "stats" | "restore" | "email" | "branches"
+export type Panel = "profile" | "add" | "edit" | "connection" | "rename" | "history" | "access" | "stats" | "restore" | "email" | "branches" | "language"
 
 function MemberSearch({ people, go }: { people: Person[]; go: (id: string) => void }) {
   const ref = useRef<HTMLInputElement>(null)
@@ -136,6 +136,7 @@ export function Header({ tree, account, mine, show, go, download, list, birthday
             <Item onClick={() => show("access")}><Shield />Kelola akses</Item>
             <Item onClick={() => show("history")}><History />Riwayat perubahan</Item>
           </>}
+          <Item onClick={() => show("language")}><Languages />Preferensi sapaan</Item>
           <Item onClick={() => setTheme(dark ? "light" : "dark")}>{dark ? <Sun /> : <Moon />}{dark ? "Mode terang" : "Mode gelap"}</Item>
           {!account.local && <Item onClick={() => signOut()}><LogOut />Keluar</Item>}
         </Group></Content>

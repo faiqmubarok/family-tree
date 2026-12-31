@@ -1,8 +1,8 @@
 import { z } from "zod"
 import { personSchema, profileFields, relationSchema, updateSchema, type Person, type Snapshot } from "./family-validation"
 
-const { id, deceased, death, burial, photo, position } = personSchema.shape
-const fields = z.object({ ...profileFields.shape, deceased, death, burial, photo }).keyof()
+const { id, deceased, death, burial, photo, position, birthOrder, lineage, fatherName } = personSchema.shape
+const fields = z.object({ ...profileFields.shape, deceased, death, burial, photo, birthOrder, lineage, fatherName }).keyof()
 const scalar = z.union([z.string().max(3000), z.boolean()])
 const changes = z.partialRecord(fields, z.strictObject({ before: scalar, after: scalar }))
 export type Changes = z.infer<typeof changes>

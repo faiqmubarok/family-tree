@@ -6,6 +6,7 @@ import { createClient } from "@supabase/supabase-js"
 import { PrismaClient } from "@/generated/prisma/client"
 import { emailSchema } from "@/features/access/data/access-validation"
 import { treeSchema } from "@/features/family/data/family-validation"
+import { unpackPhoto } from "@/features/family/services/photo-files"
 import { photoBucket, projectRef, projectUrl, targetDatabase } from "@/lib/project"
 
 function connect(connectionString: string) {
@@ -64,7 +65,13 @@ async function publish() {
     check(families === 1 && !logins && !invitations[0].count,
       "Ada pohon lain, sesi, atau undangan lama. Tinjau data sebelum mengimpor.")
     const tree = treeSchema.parse(family.tree)
-    check(isDeepStrictEqual(tree, family.tree), "Validasi mengubah isi pohon. Tinjau data sebelum mengimpor.")
+    const original = family.tree
+    check(original && typeof original === "object" && !Array.isArray(original) && Array.isArray(original.people),
+      "Format pohon tidak dikenal.")
+    const people = original.people.map(p => ({
+      birthOrder: "", lineage: "auto", fatherName: "", ...(p && typeof p === "object" ? p : {}),
+    }))
+    check(isDeepStrictEqual(tree, { ...original, people }), "Validasi mengubah isi pohon. Tinjau data sebelum mengimpor.")
     check(members.filter(m => m.role === "OWNER").length === 1 && members.every(m =>
       !m.authId && !m.tokenHash && emailSchema.safeParse(m.email).success &&
       tree.people.some(p => p.id === m.personId && !p.deceased)),
@@ -93,11 +100,15 @@ async function publish() {
     const bucket = supabase.storage.from(photoBucket)
     for (const photo of family.photos) {
       check(photo.content, "Foto lokal tidak dapat dibaca.")
-      const path = `family/${photo.id}.webp`
-      const uploaded = await bucket.upload(path, photo.content, { contentType: "image/webp", upsert: false })
-      check(!uploaded.error || uploaded.error.statusCode === "409", "Foto gagal diunggah.")
-      const { data } = await bucket.download(path)
-      check(data && Buffer.from(await data.arrayBuffer()).equals(photo.content), "Verifikasi foto gagal.")
+      const { thumb, full } = unpackPhoto(photo.content)
+      for (const [suffix, bytes] of [["", thumb], [".full", full]] as const) {
+        if (!bytes) continue
+        const path = `family/${photo.id}${suffix}.webp`
+        const uploaded = await bucket.upload(path, bytes, { contentType: "image/webp", upsert: false })
+        check(!uploaded.error || uploaded.error.statusCode === "409", "Foto gagal diunggah.")
+        const { data } = await bucket.download(path)
+        check(data && Buffer.from(await data.arrayBuffer()).equals(bytes), "Verifikasi foto gagal.")
+      }
     }
     await target.$transaction(async tx => {
       await tx.$executeRaw`ALTER TABLE "_prisma_migrations" ENABLE ROW LEVEL SECURITY`

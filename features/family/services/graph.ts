@@ -1,5 +1,5 @@
 import { isPair, type Person, type Relation, type Tree } from "../data/family-validation"
-import { describePath, familySalutation, findPath } from "./kinship"
+import { describePath, salutations, findPath } from "./kinship"
 
 export const other = (r: Relation, id: string) => r.from === id ? r.to : r.from
 export function label(r: Relation, relative: Person) {
@@ -26,7 +26,8 @@ export function explainConnection(tree: Tree, from: string, to: string) {
   else if (title.endsWith("ipar")) detail = steps.startsWith("p")
     ? `Saudara dari ${people[1].name}, pasangan ${people[0].name}.`
     : `Pasangan dari ${people.at(-2)!.name}, saudara ${people[0].name}.`
-  return { title, description, origin, detail, ids: people.map(p => p.id), salutation: familySalutation(path) }
+  const options = salutations(path)
+  return { title, description, origin, detail, ids: people.map(p => p.id), options }
 }
 
 export function connection(tree: Tree, from: string, to: string) {

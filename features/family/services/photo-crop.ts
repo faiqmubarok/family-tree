@@ -2,7 +2,7 @@ import { photoPixels, photoSide } from "../data/photo-validation"
 
 export const centered = { x: 0, y: 0, zoom: 1 }
 export type Crop = typeof centered
-export type PhotoDraft = { image: HTMLImageElement; crop: Crop; original?: File }
+export type PhotoDraft = { image: HTMLImageElement; crop: Crop; original: File }
 type Dimensions = Pick<HTMLImageElement, "naturalWidth" | "naturalHeight">
 
 export async function readPhoto(file: File): Promise<PhotoDraft> {
@@ -38,8 +38,8 @@ export function drawPhoto(canvas: HTMLCanvasElement, image: HTMLImageElement, cr
   context.drawImage(image, x - crop.x, y - crop.y, side, side, 0, 0, canvas.width, canvas.height)
 }
 
-export async function croppedFile({ image, crop, original }: PhotoDraft) {
-  if (!crop.x && !crop.y && crop.zoom === 1) return original
+export async function croppedFile({ image, crop }: PhotoDraft) {
+  if (!crop.x && !crop.y && crop.zoom === 1) return
   const canvas = document.createElement("canvas")
   canvas.width = canvas.height = photoSide
   drawPhoto(canvas, image, crop)

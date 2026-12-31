@@ -9,8 +9,11 @@ export const PATCH = endpoint(false, async (request, account) => {
   return patchFamily(account, patch, true, patch.receipt)
 })
 
-export const POST = endpoint(false, async (request, account) =>
-  uploadOwnPhoto(account, z.file().parse((await request.formData()).get("file"))))
+export const POST = endpoint(false, async (request, account) => {
+  const data = await request.formData()
+  return uploadOwnPhoto(account, z.file().parse(data.get("file")),
+    data.has("avatar") ? z.file().parse(data.get("avatar")) : undefined)
+})
 
 export const PUT = endpoint(false, async (request, account) => {
   const data = await request.formData()

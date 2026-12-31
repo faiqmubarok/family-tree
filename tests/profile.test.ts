@@ -1,5 +1,8 @@
 import { strict as assert } from "node:assert"
 import { test } from "node:test"
+import sharp from "sharp"
+import { randomBytes } from "node:crypto"
+import { packPhoto, photoFiles, unpackPhoto } from "../features/family/services/photo-files"
 import { db } from "../lib/db"
 import type { Account } from "../features/access/data/access-validation"
 import { profileFields, profileUpdateSchema, type Tree } from "../features/family/data/family-validation"
@@ -11,6 +14,21 @@ import { example } from "./example"
 const viewer: Account = { personId: "3", role: "VIEWER", email: "login@example.org", admin: false, local: false }
 const fields = profileFields.parse({ ...example.people[2], name: "Budi Santoso", email: "kontak@example.org" })
 const update = { personId: viewer.personId, revision: 7, fields, removePhoto: false }
+
+test("Foto bertekstur dibatasi 200 KB, mempertahankan rasio foto besar dan potongan avatar", async () => {
+  const raw = { width: 1600, height: 800, channels: 3 } as const
+  const bytes = await sharp(randomBytes(raw.width * raw.height * 3), { raw }).jpeg().toBuffer()
+  const crop = await sharp({ create: { width: 256, height: 256, channels: 3, background: "red" } }).png().toBuffer()
+  const file = new File([new Uint8Array(bytes)], "foto.jpg", { type: "image/jpeg" })
+  const photo = await photoFiles(file, new File([new Uint8Array(crop)], "avatar.png", { type: "image/png" }))
+  assert.ok(photo.thumb.length <= 20_000 && photo.full.length <= 180_000)
+  const info = await sharp(photo.full).metadata()
+  assert.ok(info.width <= 1280 && Math.abs(info.width - info.height * 2) <= 1)
+  assert.equal(info.format, "webp")
+  assert.ok((await sharp(photo.thumb).stats()).dominant.r > 200)
+  assert.deepEqual(unpackPhoto(packPhoto(photo)), photo)
+  assert.deepEqual(unpackPhoto(photo.thumb), { thumb: photo.thumb, full: undefined })
+})
 
 test("Batas foto 2 MB berlaku saat tambah anggota maupun edit profil sendiri", async () => {
   const limit = 2 * 1024 * 1024
@@ -40,6 +58,7 @@ test("Formulir profil menolak perubahan di luar biodata dan referensi foto dari 
   for (const extra of [
     { id: "4" }, { role: "ADMIN" }, { position: { x: 0, y: 0 } }, { deceased: true },
     { burial: "Bandung" }, { death: "2020" }, { photo: crypto.randomUUID() },
+    { birthOrder: "2" }, { lineage: "manual" }, { fatherName: "Budi" },
   ]) {
     assert.equal(profileUpdateSchema.safeParse({ ...update, fields: { ...fields, ...extra } }).success, false)
   }

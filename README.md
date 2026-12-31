@@ -50,9 +50,16 @@ tanpa Supabase.
   masih hidup dengan tanggal lahir lengkap yang muncul. **Kirim ucapan**
   membuka draf di WhatsApp pribadi Anda. Periksa dan kirim sendiri, atau
   gunakan **Salin ucapan** bila nomor HP kerabat tidak tersedia. Sapaan mengikuti
-  hubungan dengan profil Anda: Uwa untuk kakak orang tua, Om/Tante untuk adiknya,
-  Kak/Dek untuk saudara atau sepupu. Jika hubungan atau urutan usia tidak bisa
-  dipastikan, aplikasi memakai ucapan netral.
+  hubungan dengan profil Anda dan bahasa pilihan. Jika sapaan dalam bahasa itu
+  tidak bisa dipastikan, aplikasi memakai ucapan netral.
+- **Menu akun → Preferensi sapaan**: pilih Sunda (awal), Jawa, atau Indonesia.
+  Pilihan tersimpan per profil di peramban ini. Buka bagian sapaan di profil
+  atau Cari hubungan untuk melihat variasi bahasa lain. Sapaan sepupu mengikuti
+  usia masing-masing, bukan urutan orang tua. Jika usia belum bisa dibandingkan,
+  gunakan nama panggilan atau nama profil. Untuk saudara kakek atau nenek,
+  sapaan Jawa mengikuti urutan mereka (Mbah De atau Mbah Lik), atau Mbah jika
+  urutannya belum diketahui. Sapaan juga mencakup sepupu orang tua, saudara
+  buyut, keturunan sepupu, dan pasangan kerabat.
 - **Ulang tahun & statistik → Statistik**: lihat jumlah anggota, generasi, dan
   anggota yang sudah wafat. Di **Kelengkapan data** (admin), pilih kategori yang belum lengkap
   untuk membuka daftar anggota terkait. Domisili dihitung untuk anggota yang
@@ -68,11 +75,22 @@ tanpa Supabase.
   kecocokan tambahan, misalnya tanggal lahir atau orang tua, admin dapat
   meninjau sebelum menyimpan. Pilih profil lama untuk menghubungkannya atau
   tetap buat profil terpisah jika orangnya berbeda. Nama yang sama diperbolehkan.
+- **Urutan lahir**: admin bisa mengisi nomor atau mengosongkannya untuk menghitung
+  otomatis berdasarkan tanggal lahir anak kandung dari pasangan yang sama,
+  termasuk yang telah wafat. Angka otomatis mengikuti data yang tercatat.
+  Untuk kembar atau data yang belum lengkap, isi manual. Nomor yang sama atau
+  bertentangan dengan tanggal lahir ditandai saat mengedit.
+- **Nama anggota yang wafat**: admin bisa memilih bin/binti dari ayah kandung,
+  mengisi nama ayah tanpa membuat profil, atau menonaktifkan tambahan tersebut.
+  Pratinjau dan profil memakai nama tampilan tanpa mengubah nama asli.
 - **Foto profil**: pilih JPG, PNG atau WebP maksimal 2 MB. Periksa pratinjau
   persegi, lalu pilih **Atur foto** untuk memperbesar dan menggeser foto.
   Lingkaran menunjukkan area yang terlihat di pohon. **Terapkan** memperbarui
   pratinjau; foto baru diunggah saat anggota atau profil disimpan. Selama
   mengedit, pilih **Kembalikan foto awal** untuk membatalkan perubahan foto.
+  Pemotongan hanya mengubah avatar. Ketuk foto di profil untuk membuka gambar
+  utuh yang sudah dikompresi. Cubit, ketuk dua kali, gulir, atau gunakan tombol
+  zoom, lalu geser gambar. Foto lama hanya tersedia dalam potongan sebelumnya.
 - **Tanggal lahir dan wafat**: pilih tahun dan bulan di atas kalender, lalu
   pilih tanggal. Gunakan tombol **Hanya tahun** bila tanggal tidak diketahui.
   Kolom pendidikan menyediakan pilihan jenjang. Untuk nomor HP, pilih negara
@@ -88,7 +106,10 @@ tanpa Supabase.
 - **Pohon**: tarik bidang kosong untuk menjelajah. Gulir atau cubit untuk zoom.
   Ketuk kartu untuk profil; gunakan `Ctrl/⌘ + K` untuk mencari. Di laptop,
   admin dapat menyeret kartu atau memakai tombol panah saat kartu fokus.
-  Mode tangan mengunci posisi. Alat paling kanan merapikan posisi otomatis.
+  Mode tangan mengunci posisi. **Rapikan silsilah** mengembalikan posisi otomatis.
+  Anak diurutkan dari kiri ke kanan per pasangan orang tua kandung. Anak tanpa
+  nomor yang pasti tampil setelah yang bernomor. Posisi hasil geser tetap berlaku
+  sampai dirapikan dan bisa dipulihkan dengan **Urungkan**.
   Undo/redo berlaku untuk 30 perubahan terakhir dalam sesi halaman.
 - **HP**: geser di mana saja untuk menjelajahi pohon, termasuk di atas kartu.
   Cubit untuk memperbesar atau memperkecil. Gunakan **Muat seluruh pohon**
@@ -251,7 +272,9 @@ PostgreSQL menyimpan graf, koordinat dan versi tiap pohon sebagai JSONB di
 berupa WebP di bucket privat `akar-photos`, dengan referensi di `Photo`.
 Dalam mode lokal, berkas disimpan di `Photo.content`. Foto disajikan melalui
 endpoint terautentikasi; batas masukan 2 MB, JPG/PNG/WebP. Server mengubah
-foto menjadi WebP 512 × 512 piksel sebelum menyimpannya. Foto yang
+foto menjadi dua WebP: avatar hingga 256 × 256 (20 KB) dan foto utuh hingga
+1280 piksel di sisi terpanjang (180 KB). Resolusi dan kualitas diturunkan bila
+perlu. Pohon hanya meminta avatar. Cadangan JSON memuat kedua versi. Foto yang
 dilepas tetap disimpan agar undo dapat mengembalikannya.
 
 ```sh

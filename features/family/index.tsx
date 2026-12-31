@@ -27,11 +27,13 @@ import MemberForm from "./components/member-form"
 import Canvas from "./components/canvas"
 import { Connection, History, Restore } from "./components/extras"
 import Stats from "./components/stats"
+import { LanguageContext, LanguageSetting, useLanguage } from "./components/salutations"
 import Access from "@/features/access/components/access"
 import EmailForm from "@/features/access/components/email-form"
 
 type Props = { id: FamilyId; account: Account; initial: Snapshot; focus?: string; initialDay: string }
 const titles: Record<Panel, string> = {
+  language: "Preferensi sapaan",
   branches: "Fokus cabang keluarga",
   profile: "Profil anggota", add: "Tambah anggota", edit: "Edit anggota", connection: "Cari hubungan",
   rename: "Ubah nama keluarga", history: "Riwayat perubahan", access: "Kelola akses",
@@ -43,6 +45,7 @@ function Workspace({ account, id, initial, focus, initialDay }: Props) {
   const { tree, revision, drag, save, execute, undo, redo, pending, status } = useFamily(id, initial)
   const { getNodes } = useReactFlow()
   const mine = tree.people.find(p => p.id === account.personId)
+  const preference = useLanguage(account.personId ?? "local")
   const [picked, setPicked] = useState(focus ?? mine?.id)
   const selected = useDeferredValue(picked)
   const [panel, setPanel] = useState<Panel | null>(() => focus && tree.people.some(p => p.id === focus) ? "profile" : null)
@@ -145,6 +148,7 @@ function Workspace({ account, id, initial, focus, initialDay }: Props) {
           missing={account.admin ? directory.missing : ""} edit={account.admin ? edit : undefined} />}
       </>}
     </section>
+    <LanguageContext value={preference.language}>
     <Dialog open={!!panel} onOpenChange={v => { if (!v) setPanel(null) }}>
       {panel && <DialogContent ref={dialog} initialFocus={dialog} className={["profile","add","edit","access"].includes(panel) ? "drawer" : panel === "stats" ? "popup family-stats" : "popup"}>
         {panel !== "profile" && <DialogTitle className={panel === "stats" ? "sr-only" : undefined}>{panel === "edit" && !account.admin ? "Edit profil saya" : titles[panel]}</DialogTitle>}
@@ -170,6 +174,7 @@ function Workspace({ account, id, initial, focus, initialDay }: Props) {
         {panel === "history" && <History id={id} />}
         {panel === "access" && account.admin && <Access account={account} people={tree.people} initial={anchor} />}
         {panel === "email" && <EmailForm current={account.email} />}
+        {panel === "language" && <LanguageSetting {...preference} />}
         {panel === "stats" && <Stats {...{ tree, mine, events, open }} levels={Math.max(0, ...fullPlan.units.map(u => u.depth + 1))}
           filter={account.admin ? incomplete : undefined} />}
         {panel === "restore" && <Restore id={id} commit={async tree => {
@@ -185,6 +190,7 @@ function Workspace({ account, id, initial, focus, initialDay }: Props) {
         }} />}
       </DialogContent>}
     </Dialog>
+    </LanguageContext>
   </main>
 }
 

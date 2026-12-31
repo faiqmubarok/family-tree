@@ -32,11 +32,16 @@ export const profileFields = z.object({
 export const personSchema = z.object({
   id,
   ...profileFields.shape,
+  birthOrder: z.string().regex(/^(?:[1-9]\d{0,2})?$/, "Isi angka 1 sampai 999.").default(""),
+  lineage: z.enum(["auto", "manual", "none"]).default("auto"),
+  fatherName: short.default(""),
   deceased: z.boolean(),
   death: date,
   burial: short,
   photo: z.union([z.literal(""), z.uuid()]),
   position: z.object({ x: z.number().min(-1e7).max(1e7), y: z.number().min(-1e7).max(1e7) }).optional(),
+}).refine(p => p.lineage !== "manual" || !!p.fatherName, {
+  path: ["fatherName"], message: "Isi nama ayah atau pilih tanpa bin/binti.",
 }).refine(p => !p.death || p.deceased && (!p.birth || p.birth <= p.death.padEnd(10, "9")), {
   path: ["death"], message: "Tanggal wafat tidak boleh mendahului kelahiran.",
 })
@@ -44,6 +49,7 @@ export const personSchema = z.object({
 export type Person = z.infer<typeof personSchema>
 export const blank: Person = {
   id: "", name: "", nickname: "", gender: "", birth: "", birthplace: "",
+  birthOrder: "", lineage: "auto", fatherName: "",
   deceased: false, death: "", burial: "", city: "", work: "", education: "",
   phone: "", email: "", bio: "", photo: "",
 }

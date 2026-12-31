@@ -10,10 +10,12 @@ const labels: Record<keyof Changes, string> = {
   birthplace: "Tempat lahir", city: "Domisili", work: "Pekerjaan", education: "Pendidikan",
   phone: "Nomor HP", email: "Email", bio: "Cerita singkat", photo: "Foto profil",
   deceased: "Sudah wafat", death: "Tanggal wafat", burial: "Lokasi makam",
+  birthOrder: "Urutan lahir", lineage: "Bin/binti", fatherName: "Nama ayah",
 }
 function value(field: keyof Changes, data: string | boolean) {
   if (typeof data === "boolean") return data ? "Ya" : "Tidak"
-  if (!data) return "Kosong"
+  if (field === "lineage") return data === "auto" ? "Otomatis" : data === "none" ? "Tanpa bin/binti" : "Manual"
+  if (!data) return field === "birthOrder" ? "Otomatis" : "Kosong"
   if (field === "gender") return data === "M" ? "Laki-laki" : "Perempuan"
   if (field === "photo") return <Image unoptimized alt="Foto profil" width={72} height={72}
     className="rounded-lg" src={`/api/photo?id=${data}`} />

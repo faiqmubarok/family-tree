@@ -1,7 +1,8 @@
 import { isParent, type Person, type Relation, type Tree } from "../data/family-validation"
+import { birthRanks, compareBirth } from "./lineage"
 
 type Edge = { to: string; step: string }
-type Path = { people: Person[]; steps: string; parents: Map<string, string[]> }
+type Path = { people: Person[]; steps: string; parents: Map<string, string[]>; ranks: ReturnType<typeof birthRanks> }
 
 // u/d = naik/turun satu generasi, s = saudara langsung, p = pasangan.
 // Relasi khusus tidak boleh dihitung sebagai garis darah.
@@ -43,7 +44,7 @@ export function findPath(tree: Tree, from: string, to: string): Path | null {
     links.get(r.to)!.push({ to: r.from, step: step(r, true) })
     if (r.type === "birth") parents.get(r.to)!.push(r.from)
   }
-  const result = (ids: string[], steps: string) => ({ people: ids.map(id => people.get(id)!), steps, parents })
+  const result = (ids: string[], steps: string) => ({ people: ids.map(id => people.get(id)!), steps, parents, ranks: birthRanks(tree) })
   const direct = links.get(from)!.find(edge => edge.to === to)
   if (direct) return result([from, to], direct.step)
 
@@ -87,51 +88,97 @@ function byGender(p: Person, male: string, female: string, fallback: string) {
   return p.gender === "M" ? male : p.gender === "F" ? female : fallback
 }
 
-function seniority(a: Person, b: Person) {
-  const precision = Math.min(a.birth.length, b.birth.length)
-  const first = a.birth.slice(0, precision), second = b.birth.slice(0, precision)
-  return first === second ? "" : second < first ? "Kakak" : "Adik"
+function seniority(a: Person, b: Person, { ranks }: Path) {
+  const x = ranks.get(a.id), y = ranks.get(b.id)
+  const diff = x?.group && x.group === y?.group && x.order && y.order && x.order !== y.order
+    ? x.order - y.order : compareBirth(a, b)
+  return !diff ? "" : diff > 0 ? "Kakak" : "Adik"
 }
 
-export function familySalutation({ people, steps }: Path) {
-  const recipient = people.at(-1)!
-  const name = recipient.nickname || recipient.name
-  function named(title: string) {
-    return /^(uwa|uwak|om|tante|kak|kakak|dek|adik|mas|mbak|pak|bu|bapak|ibu|ayah|mamah?|papah?|nenek|kakek|eyang|aa|teh|teteh)\b/i.test(name)
-      ? name : `${title} ${name}`
-  }
-  if (["u", "A", "T", "pu"].includes(steps)) return byGender(recipient, "Ayah", "Ibu", "")
-  if (steps === "uu") return byGender(recipient, "Kakek", "Nenek", "Eyang")
-  if (steps === "uuu") return "Buyut"
-  if (["d", "a", "t"].includes(steps)) return "Nak"
-  if (steps === "dd") return "Cucuku"
+export const languages = ["Sunda", "Jawa", "Indonesia"] as const
+export type Language = typeof languages[number]
 
-  // Urutan usia mengikuti saudara orang tua, termasuk saat menyapa pasangannya.
-  if (/^u(ud|s)p?$/.test(steps)) {
-    const relative = steps.endsWith("p") ? people.at(-2)! : recipient
-    const rank = seniority(people[1], relative)
-    if (rank === "Kakak") return named("Uwa")
-    if (rank === "Adik" && recipient.gender) return named(byGender(recipient, "Om", "Tante", ""))
-    return ""
-  }
+// Relasi saudara langsung mewakili satu langkah naik dan satu langkah turun.
+function generations(steps: string) {
   const normalized = steps.replace("s", "ud")
-  if (["pud", "udp"].includes(normalized)) {
-    const rank = steps.startsWith("p") ? seniority(people[1], recipient) : seniority(people[0], people.at(-2)!)
-    return rank ? named(rank === "Kakak" ? "Kak" : "Dek") : ""
-  }
-  const rank = seniority(people[0], recipient)
-  if (["udd", "uuddd"].includes(normalized)) return rank === "Adik" ? named("Dek") : ""
-  if (["ut", "Td", "ua", "Ad", "Aa"].includes(steps) ||
-    (/^u+d+$/.test(normalized) && normalized.indexOf("d") * 2 === normalized.length)) {
-    return rank ? named(rank === "Kakak" ? "Kak" : "Dek") : ""
-  }
-  return ""
+  const up = normalized.lastIndexOf("u") + 1
+  return { up, down: normalized.length - up }
 }
 
-function sibling(a: Person, b: Person, { parents, people }: Path) {
+function grandparentSibling(people: Person[], path: Path) {
+  const grandparent = people[2]
+  const rank = seniority(grandparent, people.at(-1)!, path)
+  return { rank, title: `${rank || "Saudara"} ${upName(2, grandparent).toLowerCase()}` }
+}
+
+export function salutations(path: Path) {
+  const recipient = path.people.at(-1)!
+  const original = recipient.nickname || recipient.name
+  const name = original.replace(/^(?:uwa|ua|uwak|om|tante|kak|kakak|dek|adik|mas|mbak|pak|bu|bapak|ibu|ayah|mamah?|papah?|nenek|kakek|eyang|mbah(?:\s*(?:de|lik|kakung|putri|buyut))?|aa|teh|teteh|akang|kang|pakdhe|pakde|budhe|bude|paklik|bulik|bibi|mamang|emang|mang|abah|aki|nini|uyut|buyut)\s+/i, "")
+  function options(su: string, ja: string, id: string, named = false, note = "") {
+    const list = (titles: string) => titles.split("|").filter(Boolean).map(t => named ? `${t} ${name}` : t)
+    return { Sunda: list(su), Jawa: list(ja), Indonesia: list(id), note }
+  }
+  const neutral = () => ({ Sunda: [original], Jawa: [original], Indonesia: [original], note: "" })
+  const male = recipient.gender === "M"
+  // Untuk kerabat pasangan, gunakan sudut pandang pasangan. Untuk pasangan kerabat,
+  // tentukan senioritas dari kerabat sedarah dan sapaan dari orang yang disapa.
+  const viaPartner = path.steps.startsWith("p") && path.steps.length > 1
+  const partnerOf = path.steps.endsWith("p") && path.steps.length > 1
+  const start = viaPartner ? 1 : 0, end = partnerOf ? -1 : undefined
+  const steps = path.steps.slice(start, end)
+  const people = path.people.slice(start, end)
+  const relative = people.at(-1)!
+  if (partnerOf && /^u+$/.test(steps)) return null
+  if (steps === "d" && partnerOf) return neutral()
+  if (["u", "A", "T"].includes(steps) && recipient.gender)
+    return male ? options("Bapa|Abah", "Bapak|Rama", "Ayah|Papa") : options("Ema|Ambu", "Ibu|Simbok", "Ibu|Mama")
+  if (steps === "uu" && recipient.gender)
+    return male ? options("Aki|Abah", "Mbah Kakung|Eyang Kakung", "Kakek") : options("Nini|Enin", "Mbah Putri|Eyang Putri", "Nenek")
+  if (steps === "uuu") return options("Uyut", "Mbah Buyut", "Buyut")
+  if (steps === "uuuu") return options("Bao", "Mbah Canggah", "Moyang")
+  if (["d", "a", "t"].includes(steps)) return options("Nak", "Nak", "Nak")
+  if (steps === "dd") return options("Incu", "Putu", "Cucuku")
+
+  const specialSibling = ["ut", "Td", "ua", "Ad", "Aa"].includes(steps)
+  if (!specialSibling && !/^u*s?d*$/.test(steps)) return null
+  const { up, down } = generations(steps)
+  const delta = up - down
+  if (down && delta === 2) {
+    const sibling = down === 1 ? grandparentSibling(people, path) : null
+    const jawa = sibling?.rank === "Kakak" ? "Mbah De|Mbah" : sibling?.rank === "Adik" ? "Mbah Lik|Mbah" : "Mbah"
+    return options(byGender(recipient, "Aki", "Nini", ""), jawa, byGender(recipient, "Kakek", "Nenek", "Mbah"), true)
+  }
+  if (down && delta === 3) return options("Uyut", "Mbah Buyut", "Buyut", true)
+  if (down && delta === 4) return options("Bao", "Mbah Canggah", "Moyang", true)
+
+  // Bandingkan saudara atau sepupu orang tua dengan orang tua, bukan dengan pengguna.
+  if (down && delta === 1) {
+    const rank = seniority(people[1], relative, path)
+    const side = byGender(people[1], "ayah", "ibu", "orang tua")
+    const note = !rank ? "Urutan usia belum diketahui." : down > 1 ? "" :
+      `${partnerOf ? "Pasangan dari " : ""}${rank.toLowerCase()} ${side}${viaPartner ? " pasangan" : ""}`
+    const general = byGender(recipient, "Om|Paman", "Tante|Bibi", "")
+    if (rank === "Kakak") return options("Uwa|Ua", byGender(recipient, "Pakde|Pakdhe", "Bude|Budhe", ""), general, true, note)
+    if (!recipient.gender) return neutral()
+    if (!rank) return options("", "", general, true, note)
+    return options(male ? "Mamang|Emang|Mang" : "Bibi|Bi", male ? "Paklik" : "Bulik", general, true, note)
+  }
+  if (specialSibling || (up && delta <= 0)) {
+    const rank = seniority(people[0], relative, path)
+    if (rank === "Adik") return options("Adi", "Dik", "Dek", true)
+    if (delta < 0 && !specialSibling) return neutral()
+    if (rank) return options(byGender(recipient, "Aa|Akang|Kang", "Teteh|Teh|Ceuceu", ""), byGender(recipient, "Mas|Kakang", "Mbak|Mbakyu", ""), "Kak", true)
+    return neutral()
+  }
+  return null
+}
+
+function sibling(a: Person, b: Person, path: Path) {
+  const { parents, people } = path
   const left = parents.get(a.id)!, right = parents.get(b.id)!
   const shared = left.filter(id => right.includes(id))
-  const title = seniority(a, b) || "Saudara"
+  const title = seniority(a, b, path) || "Saudara"
   if (shared.length === 2) return `${title} kandung`
   if (shared.length === 1 && left.length === 2 && right.length === 2) {
     const parent = people.find(p => p.id === shared[0])
@@ -153,13 +200,13 @@ function downName(n: number) {
 
 function blood(steps: string, people: Person[], path: Path) {
   const end = people.at(-1)!
-  const normalized = steps.replace("s", "ud")
-  const up = normalized.lastIndexOf("u") + 1, down = normalized.length - up
+  const { up, down } = generations(steps)
   if (!down) return upName(up, end)
   if (!up) return downName(down)
   if (up === 1 && down === 1) return sibling(people[0], end, path)
   if (up === 1) return down === 2 ? "Keponakan" : `${downName(down - 1)} saudara`
   if (up === 2 && down === 1) return byGender(end, "Paman", "Bibi", "Paman / bibi")
+  if (up === 3 && down === 1) return grandparentSibling(people, path).title
   const delta = up - down
   const cousin = Math.min(up, down) === 2 ? "Sepupu" : `Sepupu tingkat ${Math.min(up, down) - 1}`
   if (delta > 0) {
@@ -183,7 +230,7 @@ export function describePath(path: Path): string {
   }
   if (direct[steps]) return direct[steps]
   if (["pud", "ps", "udp", "sp"].includes(steps)) {
-    const age = steps.startsWith("p") ? seniority(people[1], end) : seniority(people[0], people.at(-2)!)
+    const age = steps.startsWith("p") ? seniority(people[1], end, path) : seniority(people[0], people.at(-2)!, path)
     return age ? `${age} ipar` : "Ipar"
   }
   if (/^u*s?d*$/.test(steps)) return blood(steps, people, path)
@@ -191,7 +238,7 @@ export function describePath(path: Path): string {
     const relative = describePath({ ...path, steps: steps.slice(1), people: people.slice(1) })
     return `${relative} pasangan`
   }
-  if (steps.endsWith("p") && /^u*s?d+p$/.test(steps)) {
+  if (steps.endsWith("p") && /^u*(?:sd*|d+)p$/.test(steps)) {
     const relative = blood(steps.slice(0, -1), people.slice(0, -1), path)
     if (["Paman", "Bibi", "Paman / bibi"].includes(relative))
       return byGender(end, "Paman", "Bibi", "Paman / bibi") + " karena pernikahan"

@@ -10,6 +10,7 @@ import { useHistory } from "../api/use-family"
 import { explainConnection } from "../services/graph"
 import { restoreTree } from "../services/export"
 import { PersonSelect } from "./choice"
+import { Salutations } from "./salutations"
 
 export function Connection({ tree, start, show }: { tree: Tree; start?: string; show: (ids: string[], title: string) => void }) {
   const [a, setA] = useState(start ?? "")
@@ -27,6 +28,7 @@ export function Connection({ tree, start, show }: { tree: Tree; start?: string; 
       {result ? <>
         <strong>{result.title}</strong>
         <p>{result.description} {result.detail}</p>
+        <Salutations options={result.options} from={tree.people.find(p => p.id === a)?.name} />
       </> : <p>{a && b ? "Kedua anggota belum terhubung." : "Pilih dua anggota untuk melihat hubungan mereka."}</p>}
     </div>
     {result && <Button onClick={() => show(result.ids, result.title)}><Route data-icon="inline-start" />Lihat jalur di pohon</Button>}

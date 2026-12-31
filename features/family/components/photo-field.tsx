@@ -4,7 +4,8 @@ import { Crop, Images, Plus, Trash2, Undo2, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { photoError, photoHint, photoTypes } from "../data/photo-validation";
-import { centered, readPhoto, type PhotoDraft } from "../services/photo-crop";
+import { readPhoto, type PhotoDraft } from "../services/photo-crop";
+import { fetchPhoto } from "../api/use-family";
 import { photoUrl } from "./portrait";
 import PhotoEditor, { PhotoPreview } from "./photo-editor";
 
@@ -24,12 +25,22 @@ export default function PhotoField({
   setReading,
 }: Props) {
   const input = useRef<HTMLInputElement>(null);
-  const [stored, setStored] = useState<HTMLImageElement>();
   const [editor, setEditor] = useState<PhotoDraft>();
   const [error, setError] = useState("");
   const [dragging, setDragging] = useState(false);
   const hasPhoto = !!draft || (!!saved && draft !== null);
-  const source = draft ?? (stored && { image: stored, crop: centered });
+  async function editPhoto() {
+    if (draft) return setEditor(draft);
+    setReading(true);
+    setError("");
+    try {
+      setEditor(await readPhoto(await fetchPhoto(saved, true)));
+    } catch {
+      setError("Foto tidak dapat dimuat. Coba lagi.");
+    } finally {
+      setReading(false);
+    }
+  }
 
   async function select(file: File) {
     const message = photoError(file);
@@ -80,7 +91,6 @@ export default function PhotoField({
                 height={144}
                 alt="Foto profil saat ini"
                 className="object-cover"
-                onLoad={(e) => setStored(e.currentTarget)}
                 onError={() =>
                   setError("Foto tidak dapat ditampilkan. Pilih foto lain.")
                 }
@@ -91,8 +101,8 @@ export default function PhotoField({
             <Button
               type="button"
               variant="outline"
-              disabled={disabled || !source}
-              onClick={() => setEditor(source)}
+              disabled={disabled}
+              onClick={editPhoto}
             >
               <Crop data-icon="inline-start" />
               Atur foto
@@ -197,8 +207,7 @@ export default function PhotoField({
           source={editor}
           close={() => setEditor(undefined)}
           apply={(next) => {
-            const { x, y, zoom } = next.crop;
-            change(!next.original && !x && !y && zoom === 1 ? undefined : next);
+            change(next);
             setEditor(undefined);
             setError("");
           }}

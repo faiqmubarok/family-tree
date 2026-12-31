@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { photoSide } from "../data/photo-validation"
 import { bounds, centered, clampCrop, drawPhoto, type Crop, type PhotoDraft } from "../services/photo-crop"
 
-export function PhotoPreview({ image, crop }: PhotoDraft) {
+export function PhotoPreview({ image, crop }: Pick<PhotoDraft, "image" | "crop">) {
   const ref = useRef<HTMLCanvasElement>(null)
   useLayoutEffect(() => { drawPhoto(ref.current!, image, crop) }, [image, crop])
   return <canvas ref={ref} width={photoSide} height={photoSide} role="img" aria-label="Pratinjau foto profil" />

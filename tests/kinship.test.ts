@@ -33,7 +33,7 @@ test("Jarak ke leluhur membedakan sepupu lintas generasi dan keturunan langsung"
   ])
   for (const [a, b, title] of [
     ["a", "b", "Sepupu tingkat 2"], ["c", "d", "Sepupu tingkat 3"],
-    ["a", "10", "Sepupu ayah"], ["10", "a", "Anak sepupu"], ["a", "6", "Saudara kakek"],
+    ["a", "10", "Sepupu ayah"], ["10", "a", "Anak sepupu"], ["a", "6", "Adik kakek"],
     ["a", "1", "Kakek buyut"], ["1", "a", "Cicit"], ["1", "c", "Piut"],
   ]) assert.equal(connection(tree, a, b)?.title, title, `${a} → ${b}`)
   assert.equal(connection(tree, "a", "a"), null)
@@ -53,13 +53,17 @@ test("Data belum lengkap tidak dianggap bukti beda ibu atau urutan lahir", () =>
 
 test("Sapaan ulang tahun mengikuti hubungan pengirim, urutan saudara orang tua dan pasangan", () => {
   const tree = structuredClone(example)
-  const salute = (from: string, to: string) => explainConnection(tree, from, to)?.salutation
+  const salute = (from: string, to: string, language: "Indonesia" | "Sunda" | "Jawa" = "Indonesia") =>
+    explainConnection(tree, from, to)?.options?.[language][0] ?? ""
   assert.equal(salute("8", "3"), "Ayah")
   assert.equal(salute("8", "2"), "Nenek")
   assert.equal(salute("8", "6"), "Tante Rina")
   assert.equal(salute("8", "5"), "Om Agus")
-  assert.equal(salute("10", "3"), "Uwa Budi")
-  assert.equal(salute("10", "4"), "Uwa Dewi")
+  assert.equal(salute("10", "3", "Sunda"), "Uwa Budi")
+  assert.equal(salute("10", "4", "Sunda"), "Uwa Dewi")
+  assert.equal(salute("10", "4", "Jawa"), "Bude Dewi")
+  assert.equal(salute("8", "6", "Jawa"), "Bulik Rina")
+  assert.equal(salute("8", "6", "Sunda"), "Bibi Rina")
   assert.equal(salute("8", "7"), "Kak Alya")
   assert.equal(salute("8", "9"), "Dek Nadia")
   assert.equal(salute("8", "10"), "Kak Dimas")
@@ -67,11 +71,62 @@ test("Sapaan ulang tahun mengikuti hubungan pengirim, urutan saudara orang tua d
   tree.people[4].birth = "1969"
   assert.equal(salute("8", "5"), "Om Agus")
   tree.people[5].birth = ""
-  assert.equal(salute("8", "5"), "")
+  assert.equal(salute("8", "5", "Sunda"), "")
+  assert.equal(salute("8", "5"), "Om Agus")
   tree.people[7].birth = "1999-05-20"
-  assert.equal(salute("10", "8"), "")
+  assert.equal(salute("10", "8"), "Raka")
   tree.people[6].nickname = "Kak Alya"
   assert.equal(salute("8", "7"), "Kak Alya")
+})
+
+test("Sapaan saudara nenek dan pasangannya memakai urutan generasi nenek", () => {
+  const tree = extend([
+    { from: "2", to: "a", type: "sibling" },
+    { from: "a", to: "b", type: "partner" },
+    { from: "a", to: "c", type: "birth" },
+    { from: "8", to: "d", type: "birth" },
+  ])
+  const [a,b,c] = tree.people.slice(-4)
+  Object.assign(a, { name: "Aminah", gender: "F", birth: "1940" })
+  Object.assign(b, { name: "Dedi", gender: "M", birth: "1951" })
+  Object.assign(c, { name: "Hani", gender: "F", birth: "1975" })
+  const kin = (id: string) => explainConnection(tree, "8", id)!
+  assert.equal(kin("a").title, "Kakak nenek")
+  assert.equal(kin("a").options?.Sunda[0], "Nini Aminah")
+  assert.equal(kin("a").options?.Jawa[0], "Mbah De Aminah")
+  assert.equal(kin("b").title, "Pasangan kakak nenek")
+  assert.equal(kin("b").options?.Jawa[0], "Mbah De Dedi")
+  assert.equal(kin("b").options?.Sunda[0], "Aki Dedi")
+  assert.equal(kin("c").options?.Sunda[0], "Bibi Hani")
+  assert.equal(explainConnection(tree, "d", "a")?.options?.Sunda[0], "Uyut Aminah")
+  a.birth = "1952"
+  assert.equal(kin("a").title, "Adik nenek")
+  assert.equal(kin("a").options?.Jawa[0], "Mbah Lik Aminah")
+  a.birth = ""
+  assert.equal(kin("a").title, "Saudara nenek")
+  assert.equal(kin("a").options?.Jawa[0], "Mbah Aminah")
+  assert.equal(kin("a").options?.Indonesia[0], "Nenek Aminah")
+})
+
+test("Sepupu jauh mengikuti usia sendiri, termasuk ketika urutan orang tua berlawanan", () => {
+  const tree = extend([
+    { from: "8", to: "a", type: "birth" }, { from: "10", to: "b", type: "birth" },
+    { from: "a", to: "c", type: "birth" }, { from: "b", to: "d", type: "birth" },
+  ])
+  const [a,b,c,d] = tree.people.slice(-4)
+  Object.assign(a, { nickname: "Ayu", gender: "F", birth: "2020" })
+  Object.assign(b, { nickname: "Toni", gender: "M", birth: "2021" })
+  const salute = (from: string, to: string) => explainConnection(tree, from, to)?.options
+  assert.equal(salute("a","b")?.Sunda[0], "Adi Toni")
+  assert.equal(salute("b","a")?.Jawa[0], "Mbak Ayu")
+  assert.equal(salute("a","10")?.Sunda[0], "Uwa Dimas")
+  assert.equal(salute("10","a")?.Indonesia[0], "Dek Ayu")
+  assert.equal(salute("8","d")?.Indonesia[0], "d")
+  c.birth = "2040"
+  d.birth = "2041"
+  assert.equal(salute("c","d")?.Jawa[0], "Dik d")
+  b.birth = ""
+  assert.equal(salute("a","b")?.Sunda[0], "Toni")
 })
 
 test("Saudara eksplisit, mantan pasangan, angkat dan tiri tidak berubah menjadi hubungan darah", () => {

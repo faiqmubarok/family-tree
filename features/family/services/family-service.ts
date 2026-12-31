@@ -1,4 +1,4 @@
-import sharp from "sharp"
+import { packPhoto, photoFiles, unpackPhoto } from "./photo-files"
 import { isDeepStrictEqual } from "node:util"
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto"
 import { adminClient } from "@/lib/supabase"
@@ -13,7 +13,7 @@ import type { Patch } from "../data/operation-validation"
 import type { AccessStore } from "@/features/access/services/repository"
 import { profileFields, type Tree, type FamilyId, type ProfileUpdate, type Update, treeSchema } from "../data/family-validation"
 import { parseMobile } from "../data/member-validation"
-import { photoError, photoPixels, photoSide } from "../data/photo-validation"
+import { photoError } from "../data/photo-validation"
 import * as repo from "./repository"
 
 export async function readFamily(id: FamilyId) {
@@ -75,9 +75,9 @@ function photoReceipt(actor: Account, id: string) {
     .update(`profile-photo:${actor.personId}:${id}`).digest("hex")
 }
 
-export async function uploadOwnPhoto(actor: Account, file: File) {
+export async function uploadOwnPhoto(actor: Account, file: File, avatar?: File) {
   if (actor.local || !actor.personId) throw new RequestError("Profil tidak tersedia.", 403)
-  const { id } = await uploadPhoto("family", file)
+  const { id } = await uploadPhoto("family", file, avatar)
   return { id, receipt: photoReceipt(actor, id) }
 }
 
@@ -150,34 +150,50 @@ export async function updateOwnProfile(actor: Account, update: ProfileUpdate, fi
 
 type NewPhoto = { key: string; content: Buffer<ArrayBuffer> | null }
 
-export function uploadPhoto(id: FamilyId, file: File) {
-  return withPhoto(id, file, ({ key, content }) => repo.storePhoto(id, key, content))
+export function uploadPhoto(id: FamilyId, file: File, avatar?: File) {
+  return withPhoto(id, file, ({ key, content }) => repo.storePhoto(id, key, content), avatar)
 }
 
-async function withPhoto<T>(id: FamilyId, file: File, save: (photo: NewPhoto) => Promise<T>) {
-  const message = photoError(file)
+async function withPhoto<T>(id: FamilyId, file: File, save: (photo: NewPhoto) => Promise<T>, avatar?: File) {
+  const message = photoError(file) ?? (avatar && photoError(avatar))
   if (message) throw new RequestError(message, 422)
-  const photo = await sharp(await file.arrayBuffer(), { limitInputPixels: photoPixels })
-    .rotate().resize(photoSide, photoSide, { fit: "cover" }).webp({ quality: 85 }).toBuffer()
-    .catch(() => { throw new RequestError("Foto tidak bisa dibaca.", 422) })
+  const photo = await photoFiles(file, avatar)
+    .catch(() => { throw new RequestError("Foto tidak bisa diproses. Coba foto lain atau resolusi lebih kecil.", 422) })
   const key = randomUUID()
-  if (!process.env.SUPABASE_DATABASE_URL) return save({ key, content: Buffer.from(photo) })
+  if (!process.env.SUPABASE_DATABASE_URL) return save({ key, content: packPhoto(photo) })
   const bucket = adminClient().storage.from(photoBucket)
-  const path = `${id}/${key}.webp`
-  const { error } = await bucket.upload(path, photo, { contentType: "image/webp" })
-  if (error) throw new RequestError("Foto gagal diunggah ke penyimpanan privat.", 502)
-  try { return await save({ key, content: null }) }
-  catch (error) {
-    await bucket.remove([path])
+  const saved: string[] = []
+  try {
+    for (const [suffix, bytes] of [["", photo.thumb], [".full", photo.full]] as const) {
+      const path = `${id}/${key}${suffix}.webp`
+      const { error } = await bucket.upload(path, bytes, { contentType: "image/webp" })
+      if (error) throw new RequestError("Foto gagal diunggah ke penyimpanan privat.", 502)
+      saved.push(path)
+    }
+    return await save({ key, content: null })
+  } catch (error) {
+    if (saved.length) await bucket.remove(saved)
     throw error
   }
 }
 
-export async function photoContent(id: string) {
+export async function photoContent(id: string, full = false) {
   const photo = await repo.readPhoto(id)
   if (!photo) throw new RequestError("Foto tidak tersedia.", 404)
-  if (photo.content) return photo.content
-  const { data, error } = await adminClient().storage.from(photoBucket).download(`family/${id}.webp`)
+  if (photo.content) {
+    const files = unpackPhoto(photo.content)
+    return full && files.full ? files.full : files.thumb
+  }
+  const bucket = adminClient().storage.from(photoBucket)
+  if (full) {
+    const large = await bucket.download(`family/${id}.full.webp`)
+    if (large.data) return large.data
+    if (large.error.status !== 404 && large.error.statusCode !== "404" &&
+      !("code" in large.error && large.error.code === "NoSuchKey") &&
+      !/not found|does not exist|no such key/i.test(large.error.message))
+      throw new RequestError("Gagal memuat foto besar.", 502)
+  }
+  const { data, error } = await bucket.download(`family/${id}.webp`)
   if (error || !data) throw new RequestError("Foto tidak tersedia.", 404)
   return data
 }

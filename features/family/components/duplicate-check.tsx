@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import type { Candidate, likelyDuplicates } from "../services/duplicates"
 import { displayDate } from "../services/dates"
 import { Portrait } from "./portrait"
+import { ProfilePhoto } from "./photo-viewer"
 import { ProfileDetails } from "./profile"
 
 function CandidateProfile({ candidate }: { candidate: Candidate }) {
@@ -22,7 +23,7 @@ function CandidateProfile({ candidate }: { candidate: Candidate }) {
     <Dialog open={preview} onOpenChange={setPreview}>
       {preview && <DialogContent className="popup profile">
         <DialogTitle>Profil anggota</DialogTitle>
-        <div className="profile-identity"><Portrait person={person} /><h2>{person.name}</h2></div>
+        <div className="profile-identity"><ProfilePhoto person={person} /><h2>{person.name}</h2></div>
         <ProfileDetails person={person} />
         <Button type="button" variant="outline" onClick={() => setPreview(false)}>Kembali</Button>
       </DialogContent>}

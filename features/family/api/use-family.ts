@@ -110,9 +110,16 @@ export function useAccess() {
   })
   return { query, mutation }
 }
-export async function upload(id: FamilyId, file: File) {
+export async function fetchPhoto(id: string, full = false) {
+  const response = await fetch(`/api/photo?id=${id}${full ? "&size=full" : ""}`)
+  if (!response.ok) throw new Error("Foto tidak dapat dimuat.")
+  return new File([await response.blob()], "foto.webp", { type: "image/webp" })
+}
+
+export async function upload(id: FamilyId, file: File, avatar?: File) {
   const data = new FormData()
   data.set("id", id)
   data.set("file", file)
+  if (avatar) data.set("avatar", avatar)
   return (await request<{ id: string }>("photo", data)).id
 }

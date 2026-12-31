@@ -141,8 +141,10 @@ Potret berbentuk lingkaran: 40 px di daftar, 74 px pada kartu, 88 px di profil (
 - **Tombol.** Simpan memakai hijau penuh, Edit memakai garis tepi dan ikon zoom tanpa latar. Saat ditunjuk, hijau menjadi 80% atau latar netral muncul. Tombol Hapus pada konfirmasi memakai merah transparan. Fokus papan ketik memakai garis 3 px berjarak 3 px.
 - **Pencarian dan formulir.** Saat fokus, kolom pencarian berubah dari warna kanvas ke warna kartu dengan tepi hijau. Hasil terpilih berlatar abu muda. Isian formulir memakai tepi 1 px, cincin hijau saat fokus dan merah saat salah.
 - **Panel profil.** Di laptop, panel selebar maksimal 450 px menepi ke kanan dengan jarak 12 px. Di HP, panel bawah setinggi maksimal 85dvh menyisakan ruang aman untuk gestur.
-- **Identitas anggota.** Nama, tahun dan hubungan dengan pengguna rata kiri di sebelah potret. Tambah kerabat dan Edit bersebelahan. Baris fokus cabang memuat jumlah anggota bila tersedia. Menu Opsi profil memuat tindakan lainnya sesuai hak akses.
+- **Identitas anggota.** Nama, tahun dan hubungan dengan pengguna rata kiri di sebelah potret. Setelah informasi pribadi dan keluarga terdekat, tampilkan Fokus cabang keluarga dengan jumlah anggota bila tersedia, Chat WhatsApp, lalu Tambah kerabat dan Edit bersebelahan. Menu Opsi profil memuat tindakan lainnya sesuai hak akses.
+- **Sapaan.** Di bawah hubungan, tampilkan sapaan utama. Buka baris berpanah untuk membandingkan sapaan Sunda, Jawa dan Indonesia. Nama dengan bin/binti tampil di profil anggota yang wafat, sedangkan kartu memakai nama ringkas. Urutan lahir tampil di informasi pribadi dan daftar anak.
 - **Foto profil.** Pratinjau persegi berdampingan dengan tombol pengaturan, penggantian dan penghapusan. Lingkaran di editor menandai potongan yang akan terlihat di kanvas. Pada layar mendatar yang pendek, alat pengaturan berada di samping bingkai.
+- **Foto layar penuh.** Ketuk langsung potret di profil tanpa ikon perbesar. Foto utuh berada di tengah bidang gelap, nama dan tombol tutup di atas, kontrol zoom di bawah. Inisial tidak interaktif.
 
 ## Do's and Don'ts
 

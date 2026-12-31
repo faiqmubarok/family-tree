@@ -1,4 +1,5 @@
 import { isParent, type Tree } from "../data/family-validation"
+import { birthRanks, sortChildren } from "./lineage"
 
 export const card = { width: 172, height: 154 }
 const pairGap = 68
@@ -25,9 +26,24 @@ export function arrange(tree: Tree) {
   }
   const units = Array.from(new Set(groups.values()))
   const parent = new Map<Branch, Branch>()
+  const children = new Map<Branch, string>()
+  const ranks = birthRanks(tree)
+  const sizes = new Map<string, number>()
+  const priorities = new Map<string, number>()
+  for (const p of tree.people) {
+    const { order, sortGroup } = ranks.get(p.id)!
+    if (!sortGroup) continue
+    sizes.set(sortGroup, (sizes.get(sortGroup) ?? 0) + 1)
+    if (order) priorities.set(sortGroup, p.birthOrder ? 0 : priorities.get(sortGroup) ?? 1)
+  }
+  // Dahulukan kelompok saudara bernomor daripada cabang mertua yang hanya berisi satu anak.
+  const priority = (r: Tree["relations"][number]) => {
+    if (r.type !== "birth") return 3
+    const { sortGroup } = ranks.get(r.to)!
+    return sizes.get(sortGroup)! > 1 ? priorities.get(sortGroup) ?? 2 : 2
+  }
   let shared = false
-  for (const r of tree.relations) {
-    if (!isParent(r)) continue
+  for (const r of tree.relations.filter(isParent).sort((a, b) => priority(a) - priority(b))) {
     const a = groups.get(r.from)!, b = groups.get(r.to)!
     if (a === b || parent.get(b) === a) continue
     if (parent.has(b)) { shared = true; continue }
@@ -35,8 +51,10 @@ export function arrange(tree: Tree) {
     while (cursor && cursor !== b) cursor = parent.get(cursor)
     if (cursor) continue
     parent.set(b, a)
+    if (r.type === "birth") children.set(b, r.to)
     a.children.push(b)
   }
+  for (const unit of units) sortChildren(unit.children, b => children.get(b) ?? "", ranks)
   const positions = new Map<string, Point>()
   const widths = new Map<Branch, number>()
   const gap = (items: Branch[]) => items.some(b => b.children.length) ? 88 : 34
@@ -80,10 +98,13 @@ export async function sharedPositions(tree: Tree, plan: Plan) {
     if (a !== b) edges.set(id, { id, sources: [a], targets: [b] })
   }
   const elk = new ELK()
+  const ordered = plan.units.toSorted((a, b) => plan.positions.get(a.id)!.x - plan.positions.get(b.id)!.x)
   const layout = await elk.layout({
     id: "layout-root", layoutOptions: { "elk.algorithm": "layered", "elk.direction": "DOWN",
-      "elk.spacing.nodeNode": "48", "elk.layered.spacing.nodeNodeBetweenLayers": "105" },
-    children: plan.units.map(b => ({ id: b.id, width: b.width, height: card.height })),
+      "elk.spacing.nodeNode": "48", "elk.layered.spacing.nodeNodeBetweenLayers": "105",
+      "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
+      "elk.layered.crossingMinimization.forceNodeModelOrder": "true" },
+    children: ordered.map(b => ({ id: b.id, width: b.width, height: card.height })),
     edges: [...edges.values()],
   })
   const positions = new Map<string, Point>()

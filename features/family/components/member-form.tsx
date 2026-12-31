@@ -8,6 +8,7 @@ import { Choice, PersonSelect } from "./choice"
 import { blank, isPair, treeSchema, type FamilyId, type Person, type Tree } from "../data/family-validation"
 import { educationLevels, memberSchema, phoneFields, type MemberFields } from "../data/member-validation"
 import { linkPerson, other, years, type LinkChoice } from "../services/graph"
+import { birthRanks, memorialName } from "../services/lineage"
 import { likelyDuplicates, nameCandidates } from "../services/duplicates"
 import { DuplicateCheck, Suggestions } from "./duplicate-check"
 import { upload } from "../api/use-family"
@@ -42,7 +43,12 @@ export default function MemberForm({ tree, id, editing, anchor: initialAnchor, c
   const schema = useMemo(() => memberSchema(editing?.phone), [editing?.phone])
   const { control, register, setError, setValue, handleSubmit, formState: { errors, isSubmitting } } =
     useForm<MemberFields, unknown, Person>({ defaultValues: defaults, resolver: zodResolver(schema), mode: "onTouched" })
-  const [deceased, name, birth] = useWatch({ control, name: ["deceased", "name", "birth"] })
+  const [deceased, name, birth, gender, birthOrder = "", lineage = "auto", fatherName = ""] =
+    useWatch({ control, name: ["deceased", "name", "birth", "gender", "birthOrder", "lineage", "fatherName"] })
+  const proposed = useMemo(() => linkPerson(tree, { ...defaults, birth, birthOrder }, anchor, choice, kind, second),
+    [defaults, tree, anchor, choice, kind, second, birth, birthOrder])
+  const rank = useMemo(() => birthRanks(proposed).get(defaults.id), [proposed, defaults.id])
+  const preview = memorialName(proposed, { ...defaults, name, gender, deceased, lineage, fatherName })
   const [review, setReview] = useState<ReturnType<typeof likelyDuplicates>>([])
   const duplicate = editing && name && tree.people.find(p => p.id !== editing.id && p.name.toLowerCase() === name.trim().toLowerCase())
   const candidates = useMemo(() => editing || existing ? [] : nameCandidates(tree, name), [tree, name, editing, existing])
@@ -74,13 +80,13 @@ export default function MemberForm({ tree, id, editing, anchor: initialAnchor, c
         return
       }
       if (draft && uploaded.current?.draft !== draft) {
-        const file = await croppedFile(draft)
-        if (file && saveOwn) {
+        const avatar = await croppedFile(draft)
+        if (saveOwn) {
           const body = new FormData()
-          body.set("file", file)
+          body.set("file", draft.original)
+          if (avatar) body.set("avatar", avatar)
           uploaded.current = { draft, ...await request<{ id: string; receipt: string }>("profile", body) }
-        } else if (file) uploaded.current = { draft, id: await upload(id, file) }
-        else uploaded.current = null
+        } else uploaded.current = { draft, id: await upload(id, draft.original, avatar) }
       }
       const member = { ...person, photo: draft ? uploaded.current?.id ?? person.photo : draft === null ? "" : person.photo }
       if (editing) {
@@ -153,6 +159,15 @@ export default function MemberForm({ tree, id, editing, anchor: initialAnchor, c
         </div>
         <PhotoField saved={defaults.photo} draft={draft} change={setDraft} disabled={reading || isSubmitting} setReading={setReading} />
         <div className="cols date-row">{input("birthplace", "Tempat lahir")}<DateField control={control} name="birth" /></div>
+        {!saveOwn && <Field data-invalid={!!errors.birthOrder}>
+          <FieldLabel htmlFor="birthOrder">Urutan lahir</FieldLabel>
+          <Input id="birthOrder" inputMode="numeric" maxLength={3} {...register("birthOrder")}
+            aria-invalid={!!errors.birthOrder} aria-describedby="rank-tip"
+            placeholder={rank?.order ? `Otomatis · Anak ke-${rank.order}` : "Otomatis bila data cukup"} />
+          <small id="rank-tip">Kosongkan untuk menghitung dari anak kandung yang tercatat dari pasangan yang sama, atau isi nomor urutan.</small>
+          {rank?.warning && <p role="status">{rank.warning}</p>}
+          <FieldError>{errors.birthOrder?.message}</FieldError>
+        </Field>}
         {!saveOwn && <Field orientation="horizontal">
           <Controller control={control} name="deceased" render={({ field }) =>
             <Checkbox id="deceased" ref={field.ref} checked={field.value} onBlur={field.onBlur}
@@ -161,11 +176,31 @@ export default function MemberForm({ tree, id, editing, anchor: initialAnchor, c
                 if (!checked) {
                   setValue("death", "", { shouldValidate: true })
                   setValue("burial", "")
+                  setValue("lineage", "auto")
+                  setValue("fatherName", "", { shouldValidate: true })
                 }
               }} />} />
           <FieldLabel htmlFor="deceased">Sudah wafat</FieldLabel>
         </Field>}
-        {!saveOwn && deceased && <div className="cols date-row"><DateField control={control} name="death" earliest={birth} />{input("burial", "Lokasi makam")}</div>}
+        {!saveOwn && deceased && <>
+          <div className="cols date-row"><DateField control={control} name="death" earliest={birth} />{input("burial", "Lokasi makam")}</div>
+          <Field>
+            <FieldLabel htmlFor="lineage">Bin/binti</FieldLabel>
+            <Choice<Person["lineage"]> id="lineage" title="Bin/binti" value={lineage} onChange={v => {
+              setValue("lineage", v, { shouldDirty: true })
+              if (v !== "manual") setValue("fatherName", "", { shouldValidate: true })
+            }} items={[
+              { value: "auto", label: "Otomatis dari ayah kandung" },
+              { value: "manual", label: "Isi nama ayah" },
+              { value: "none", label: "Tanpa bin/binti" },
+            ]} />
+          </Field>
+          {lineage === "manual" && input("fatherName", "Nama ayah untuk bin/binti", "Nama ayah tanpa bin/binti")}
+          <small role="status">{name && `Pratinjau: ${preview}`}
+            {lineage !== "none" && !gender && " Pilih jenis kelamin untuk menampilkan bin/binti."}
+            {lineage === "auto" && gender && !/\b(?:bin|binti)\b/i.test(preview) && " Ayah kandung belum teridentifikasi. Pilih “Isi nama ayah” bila diketahui."}
+          </small>
+        </>}
         {input("city", "Domisili")}
         <div className="cols">{input("work", "Pekerjaan")}
           <Field><FieldLabel htmlFor="education">Pendidikan</FieldLabel>

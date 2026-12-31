@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react"
+import { useContext, useMemo, useState } from "react"
+import { LanguageContext } from "./salutations"
 import { CalendarDays, ChevronDown, ChevronRight, Copy, MessageCircle } from "lucide-react"
 import { toast } from "sonner"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -52,12 +53,13 @@ export default function Stats({ tree, levels, mine, events, open, filter }: {
   open: (id: string) => void; filter?: (key: string) => void
 }) {
   const { calendar, upcoming, count } = events
+  const language = useContext(LanguageContext)
   const [expanded, setExpanded] = useState(false)
   const entries = useMemo(() => upcoming.map(item => {
     const self = mine?.id === item.person.id
     const kin = mine && !self ? explainConnection(tree, mine.id, item.person.id) : null
-    return { ...item, self, salutation: kin?.salutation, relation: self ? "Anda" : kin ? `${kin.title} Anda` : "" }
-  }), [upcoming, mine, tree])
+    return { ...item, self, salutation: kin?.options?.[language][0], relation: self ? "Anda" : kin ? `${kin.title} Anda` : "" }
+  }), [upcoming, mine, tree, language])
   return <Tabs defaultValue="birthdays">
     <TabsList aria-label="Informasi keluarga">
       <TabsTrigger value="birthdays">Ulang tahun</TabsTrigger>
