@@ -7,6 +7,7 @@ next-env.d.ts
 generated/
 .impeccable/
 .vercel/
+supabase/.temp/
 *.dump
 *.backup
 *.log

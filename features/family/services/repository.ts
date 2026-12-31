@@ -5,6 +5,9 @@ import type { Prisma } from "@/generated/prisma/client"
 export const getTree = (id: FamilyId) =>
   db.family.findUnique({ where: { id }, select: { tree: true, revision: true } })
 
+export const getRevision = (id: FamilyId) =>
+  db.family.findUniqueOrThrow({ where: { id }, select: { revision: true } })
+
 export const saveRevision = (tx: Prisma.TransactionClient, actor: string, { id, tree, revision, summary }: Update) =>
   tx.family.update({
     where: { id, revision },
@@ -18,6 +21,6 @@ export const changes = (familyId: FamilyId) =>
 export const readPhoto = (id: string) => db.photo.findUnique({ where: { id, familyId: "family" } })
 export const storePhoto = (familyId: FamilyId, id: string, content: Buffer<ArrayBuffer> | null, tx: Prisma.TransactionClient = db) =>
   tx.photo.create({ data: { id, familyId, content }, select: { id: true } })
-export const countPhotos = (familyId: FamilyId, ids: string[]) =>
-  db.photo.count({ where: { familyId, id: { in: ids } } })
+export const countPhotos = (familyId: FamilyId, ids: string[], tx: Prisma.TransactionClient = db) =>
+  tx.photo.count({ where: { familyId, id: { in: ids } } })
 

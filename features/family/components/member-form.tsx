@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Button } from "@/components/ui/button"
@@ -11,6 +11,9 @@ import { linkPerson, other, years, type LinkChoice } from "../services/graph"
 import { likelyDuplicates, nameCandidates } from "../services/duplicates"
 import { DuplicateCheck, Suggestions } from "./duplicate-check"
 import { upload } from "../api/use-family"
+import { ApiError, request } from "../api/request"
+import { diffPerson, type Changes, type Conflict, type FamilyOperation } from "../data/operation-validation"
+import { ConflictDialog } from "./conflict-dialog"
 import { croppedFile, type PhotoDraft } from "../services/photo-crop"
 import PhotoField from "./photo-field"
 import DateField from "./date-field"
@@ -19,8 +22,8 @@ import { Checkbox } from "@/components/ui/checkbox"
 
 type Props = {
   tree: Tree; id: FamilyId; editing?: Person; anchor?: string
-  commit: (tree: Tree, summary: string, target: string) => Promise<void>
-  saveOwn?: (person: Person, file?: File) => Promise<void>
+  commit: (operation: FamilyOperation, target: string, receipt?: string) => Promise<void>
+  saveOwn?: boolean
   open?: (id: string) => void
 }
 export default function MemberForm({ tree, id, editing, anchor: initialAnchor, commit, saveOwn, open }: Props) {
@@ -56,25 +59,48 @@ export default function MemberForm({ tree, id, editing, anchor: initialAnchor, c
     }
     return submit(person)
   }
-  async function submit(person: Person) {
-    if (reading) return
+  const uploaded = useRef<{ draft: PhotoDraft; id: string; receipt?: string } | null>(null)
+  const submitting = useRef(false)
+  const [conflict, setConflict] = useState<{ conflicts: Conflict[]; changes: Changes }>()
+  async function submit(person: Person, reviewed?: string[], resolved?: Changes) {
+    if (reading || submitting.current) return
+    submitting.current = true
+    let changes: Changes = {}
     try {
-      const file = !linked && draft ? await croppedFile(draft) : undefined
-      const profile = draft === null ? { ...person, photo: "" } : person
-      if (saveOwn) {
-        await saveOwn(profile, file)
+      const link = { anchorId: anchor, choice, kind, secondParentId: second }
+      if (existing) {
+        if (!linked) throw new Error("Anggota sudah dihapus. Pilih kerabat lain.")
+        await commit({ type: "link-person", personId: existing, ...link }, existing)
         return
       }
-      const member = linked ?? { ...profile, photo: file ? await upload(id, file) : profile.photo }
-      const updated = linkPerson(tree, member, anchor, choice, kind, second)
-      if (linked && updated.relations.length === tree.relations.length) {
-        setError("root", { message: "Tidak ada hubungan baru yang bisa ditambahkan." })
-        return
+      if (draft && uploaded.current?.draft !== draft) {
+        const file = await croppedFile(draft)
+        if (file && saveOwn) {
+          const body = new FormData()
+          body.set("file", file)
+          uploaded.current = { draft, ...await request<{ id: string; receipt: string }>("profile", body) }
+        } else if (file) uploaded.current = { draft, id: await upload(id, file) }
+        else uploaded.current = null
       }
-      await commit(updated, `${editing ? "Edit" : linked ? "Hubungkan" : "Tambah"} ${member.name}`.slice(0, 120), member.id)
+      const member = { ...person, photo: draft ? uploaded.current?.id ?? person.photo : draft === null ? "" : person.photo }
+      if (editing) {
+        changes = resolved ?? diffPerson(editing, member)
+        if (!resolved && changes.phone && schema.parse(defaults).phone === member.phone) delete changes.phone
+        await commit({ type: "update-person", personId: editing.id, changes }, editing.id,
+          draft ? uploaded.current?.receipt : undefined)
+      } else await commit({ type: "add-person", person: member, ...link, reviewed }, member.id)
     } catch (error) {
+      if (error instanceof ApiError) {
+        const { conflicts, candidates, code } = error.details
+        if (code === "PERSON_DELETED") return setError("root", {
+          message: editing ? "Anggota sudah dihapus. Salin isi draf sebelum menutup formulir."
+            : "Kerabat yang dipilih sudah dihapus. Pilih kembali kerabat untuk melanjutkan.",
+        })
+        if (conflicts?.length) return setConflict({ conflicts, changes })
+        if (candidates?.length) return setReview(candidates)
+      }
       setError("root", { message: error instanceof Error ? error.message : "Gagal menyimpan anggota." })
-    }
+    } finally { submitting.current = false }
   }
   function input(key: Exclude<keyof Person, "position" | "deceased" | "gender" | "id">, title: string, placeholder = "") {
     return <Field data-invalid={!!errors[key]}>
@@ -83,7 +109,7 @@ export default function MemberForm({ tree, id, editing, anchor: initialAnchor, c
       <FieldError>{errors[key]?.message}</FieldError>
     </Field>
   }
-  return <form className="edit" noValidate onSubmit={linked ? async e => { e.preventDefault(); await submit(linked) } : handleSubmit(check)}>
+  return <form className="edit" noValidate onSubmit={linked ? async e => { e.preventDefault(); await submit(linked) } : e => handleSubmit(check)(e)}>
     <FieldGroup>
       {!editing && tree.people.length > 0 && <>
         <PersonSelect title="Hubungkan dengan" value={anchor} people={tree.people} empty="Tanpa hubungan dulu"
@@ -161,6 +187,10 @@ export default function MemberForm({ tree, id, editing, anchor: initialAnchor, c
       <FieldError>{errors.root?.message}</FieldError>
       <Button disabled={reading || isSubmitting} type="submit">{reading ? "Membaca foto…" : isSubmitting ? "Menyimpan..." : saveOwn ? "Simpan profil" : linked ? "Hubungkan anggota" : "Simpan anggota"}</Button>
     </FieldGroup>
+    {conflict && <ConflictDialog {...conflict} cancel={() => setConflict(undefined)} save={changes => {
+      setConflict(undefined)
+      void handleSubmit(person => submit(person, undefined, changes))()
+    }} />}
     {!!review.length && <DuplicateCheck matches={review} cancel={() => setReview([])} open={open}
       blocked={({ person }) => {
         if (!anchor) return ""
@@ -174,6 +204,6 @@ export default function MemberForm({ tree, id, editing, anchor: initialAnchor, c
         if (anchor) setExisting(key)
         else open?.(key)
       }}
-      create={() => { setReview([]); void handleSubmit(submit)() }} />}
+      create={() => { setReview([]); void handleSubmit(person => submit(person, review.map(c => c.person.id)))() }} />}
   </form>
 }

@@ -116,8 +116,109 @@ tanpa Supabase.
   Email kontak terlihat oleh keluarga. Untuk mengganti email login, pilih
   **Ganti email masuk** di menu akun.
 - **Menu akun**: mode gelap, serta riwayat 100 perubahan terbaru dan kelola akses untuk admin.
-  Bila dua orang menyimpan revisi berbeda, perubahan yang kedaluwarsa ditolak.
-  Muat ulang sebelum mengulangi perubahan.
+  Perubahan pada anggota atau kolom berbeda digabung otomatis. Bila dua orang
+  mengganti kolom yang sama, pilih data terbaru atau perubahan Anda untuk
+  tiap kolom. **Batal** mempertahankan draf dan potongan foto di tab ini.
+  Bila anggota sudah dihapus, salin isi draf sebelum menutup formulir.
+  Undo/Redo hanya membalik operasi lokal yang masih aman. Memulihkan profil
+  yang dihapus tidak mengembalikan akses masuknya.
+
+## Kolaborasi dan sinkronisasi
+
+`PATCH /api/family` dan `PATCH /api/profile` menerima satu operasi. Server
+memeriksa akses dan nilai awal di bawah `SELECT FOR UPDATE`, kemudian
+menyimpan JSONB, revisi dan riwayat dalam satu transaksi. Perubahan tanpa
+selisih tidak menambah revisi. PUT versi lama dan pemulihan cadangan tetap
+memerlukan revisi persis sama. Jika pemulihan ditolak, tinjau pohon terbaru
+sebelum membuka kembali menu pemulihan. Unggahan yang dilepas atau batal
+tetap tersimpan; jangan membersihkan foto yang masih dibutuhkan Undo.
+
+Tanpa konfigurasi tambahan, tab aktif memeriksa `GET /api/family/revision?id=family`
+setiap 60 detik. Titik di menu nama keluarga menunjukkan status sinkronisasi.
+Saat offline atau tab disembunyikan, polling berhenti. Saat kembali, aplikasi
+memeriksa revisi dan mengambil pohon hanya jika ada perubahan. Draf dan
+riwayat lokal tidak bertahan jika halaman dimuat ulang.
+
+### Mengaktifkan Realtime privat (opsional, perlu persetujuan)
+
+1. Tinjau `prisma/migrations/20261230000000_family_realtime/migration.sql`.
+   Terapkan lewat alur migrasi Prisma **setelah persetujuan** di proyek uji
+   dahulu. PostgreSQL biasa tanpa skema `realtime` melewati blok ini.
+   Fungsi privat hanya memeriksa keanggotaan dan sesi. Jangan menambahkan
+   `akar_private` ke skema Data API. Pastikan tidak ada policy permisif lain
+   untuk topik keluarga. Di pengaturan Realtime, nonaktifkan **Allow public
+   access** setelah memeriksa dampaknya terhadap aplikasi lain di proyek.
+2. Dengan persetujuan pemilik, gunakan kunci penandatanganan **ES256/P-256**
+   yang diimpor dan dipercaya proyek Supabase Auth. Untuk instalasi baru,
+   buat kunci dengan `npx supabase gen signing-key --algorithm ES256` dan
+   arahkan stdout ke berkas privat di luar repositori (izin `0600`). Jika
+   sudah ada kunci khusus, gunakan berkas tersebut. Impor JWK lewat
+   **JWT Signing Keys → Create standby key → Import**. Cocokkan `kid` dan kunci
+   publik di `/auth/v1/.well-known/jwks.json`. Perhatikan cache JWKS saat
+   rotasi. Jangan mengganti kunci login aktif sembarangan. Kunci privat ini
+   sangat sensitif karena dipercaya proyek, bukan hanya oleh Realtime.
+3. Hanya di server, isi `AKAR_REALTIME_JWK` dengan isi JSON privat satu baris
+   dari Supabase CLI dan `AKAR_REALTIME_ENABLED=true`. Alternatif untuk kunci
+   yang sudah tersedia sebagai PEM: gunakan `AKAR_REALTIME_KID` dan
+   `AKAR_REALTIME_PRIVATE_KEY` (PEM PKCS#8, baris baru atau `\n`) tanpa JWK.
+   Gunakan `SUPABASE_PUBLISHABLE_KEY` yang sudah ada. Jangan gunakan
+   `NEXT_PUBLIC_` untuk konfigurasi ini. Mulai ulang aplikasi dan buka tab baru.
+   Jika konfigurasi kosong atau tidak cocok, aplikasi memakai polling.
+4. `POST /api/realtime/token` memeriksa sesi HTTP-only dan menerbitkan JWT
+   terpisah selama 5 menit dengan subjek acak, cakupan `family:family` dan
+   pengikat sesi. Token hanya di memori, diperbarui 1 menit sebelum kedaluwarsa.
+   Browser hanya menerima `family-updated`. Trigger memanggil `realtime.send`
+   dengan `{revision}`; Supabase dapat menambahkan UUID pesan `id`. Semua
+   data keluarga tetap diambil dari API login. Policy Realtime di-cache
+   hingga otorisasi ulang. Setelah akses dicabut, API langsung menolak sesi;
+   koneksi lama dapat menerima nomor revisi sampai token diperbarui/kedaluwarsa.
+   Keluar dari akun menutup koneksi tab lain di browser yang sama melalui
+   `BroadcastChannel` lokal dengan satu pesan `logout`, tanpa data keluarga.
+5. Uji penerimaan dan penolakan dengan `tests/realtime-staging.sql` **hanya di
+   Supabase uji berisi data fiktif** setelah migrasi disetujui. Sambungkan
+   klien dahulu agar partisi pesan tersedia. Uji juga dua akun di browser:
+   simpan sekali, amati satu pesan privat setelah commit dan tidak ada pesan
+   setelah rollback. Cabut akses akun kedua; pastikan API dan subscribe baru
+   ditolak. Periksa log `WarnSendingBroadcastMessage` jika notifikasi hilang.
+   Broadcast bersifat best-effort: jika transaksi berhasil tetapi notifikasi
+   gagal, cek saat tab aktif kembali atau reconnect akan mengejar revisi.
+
+Satu tab menggunakan satu channel, tanpa Presence. Saat tersambung, polling
+berkala berhenti. Acuan paket Free: [200 koneksi bersamaan dan 100 pesan/detik](https://supabase.com/docs/guides/realtime/quotas),
+[2 juta pesan/bulan](https://supabase.com/docs/guides/realtime/pricing) termasuk pengiriman
+ke pelanggan, [5 GB egress tidak di-cache](https://supabase.com/pricing), dan
+[1 juta invocation Vercel Hobby](https://vercel.com/docs/plans/hobby). Jumlah
+anggota bukan jumlah tab bersamaan. Pantau pemakaian; satu tab fallback aktif
+memerlukan sekitar 60 pemeriksaan per jam. Lihat juga [Broadcast](https://supabase.com/docs/guides/realtime/broadcast),
+[otorisasi](https://supabase.com/docs/guides/realtime/authorization), dan
+[kunci JWT](https://supabase.com/docs/guides/auth/signing-keys).
+
+### Uji kolaborasi lokal
+
+Gunakan database tersendiri `akar_collab_test_…` di `127.0.0.1` dengan skema
+lokal yang sudah tersedia dan **tanpa variabel koneksi Supabase**. Gunakan
+`AKAR_LOCAL_ADMIN=true`, `AKAR_FAMILY_NAME="Uji Fiktif"` saat seed, lalu
+buat pemilik fiktif dengan email `test@example.org` dari halaman kosong.
+Pastikan judul pohon persis `Uji Fiktif`. Kedua uji berikut menulis data
+fiktif di database uji. Ekspor `DATABASE_URL` lokal di shell untuk uji PostgreSQL.
+
+```sh
+npx tsx --test tests/collaboration.postgres.ts
+npm run dev -- -p 3127
+# Di terminal kedua, dengan Chromium Playwright tersedia:
+npx tsx tests/collaboration.browser.ts
+```
+
+Playwright memakai dua konteks Chromium, API lokal, dan simulasi server
+WebSocket di konteks kedua. `tests/realtime-local.sql` dapat dijalankan
+dengan `psql -X -d akar_realtime_fixture -f tests/realtime-local.sql`
+di klaster PostgreSQL lokal khusus uji yang kosong lewat Unix socket. Uji
+ini memakai RLS PostgreSQL asli dengan tiruan `realtime.send`, tanpa jaringan.
+Untuk uji manual, buka dua jendela sebelum
+menyimpan, tambahkan dua nama berbeda, lalu urungkan di jendela pertama.
+Pastikan nama kedua tetap ada. Edit domisili orang yang sama dengan nilai
+berbeda dan coba **Batal**, lalu **Simpan pilihan**. Ulangi sambil menyiapkan
+foto dan memutus WebSocket; periksa polling serta draf setelah 60 detik.
 
 ## Login email untuk undangan
 

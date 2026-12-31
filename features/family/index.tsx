@@ -10,7 +10,8 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import type { FamilyId, Snapshot, Tree } from "./data/family-validation"
+import type { FamilyId, Snapshot, Person } from "./data/family-validation"
+import type { FamilyOperation } from "./data/operation-validation"
 import type { Account } from "@/features/access/data/access-validation"
 import { useFamily, request } from "./api/use-family"
 import { arrange } from "./services/layout"
@@ -39,7 +40,7 @@ const titles: Record<Panel, string> = {
 const noPath: string[] = []
 
 function Workspace({ account, id, initial, focus, initialDay }: Props) {
-  const { tree, save, saveProfile, undo, redo, pending } = useFamily(id, initial)
+  const { tree, revision, drag, save, execute, undo, redo, pending, status } = useFamily(id, initial)
   const { getNodes } = useReactFlow()
   const mine = tree.people.find(p => p.id === account.personId)
   const [picked, setPicked] = useState(focus ?? mine?.id)
@@ -58,9 +59,15 @@ function Workspace({ account, id, initial, focus, initialDay }: Props) {
   const person = tree.people.find(p => p.id === picked)
   const ownProfile = !!person && person.id === account.personId && !person.deceased
   const canEdit = account.admin || ownProfile
-  const show = useCallback((p: Panel) => { setAnchor(""); setPanel(p) }, [])
+  const [editing, setEditing] = useState<Person>()
+  const [baseline, setBaseline] = useState({ title: tree.title, revision })
+  const show = useCallback((p: Panel) => {
+    if (p === "rename" || p === "restore") setBaseline({ title: tree.title, revision })
+    setAnchor("")
+    setPanel(p)
+  }, [tree.title, revision])
   const open = useCallback((key: string) => { setPicked(key); show("profile") }, [show])
-  const edit = useCallback((key: string) => { setPicked(key); show("edit") }, [show])
+  const edit = useCallback((key: string) => { setEditing(tree.people.find(p => p.id === key)); setPicked(key); show("edit") }, [show, tree.people])
   function incomplete(missing: string) {
     setPanel(null)
     setDirectory(prev => ({ missing, key: prev.key + 1 }))
@@ -88,15 +95,17 @@ function Workspace({ account, id, initial, focus, initialDay }: Props) {
     }
     open(key)
   }
-  async function commit(next: Tree, summary: string, key?: string) {
-    if (!await save(next, summary, panel === "restore" ? "restore" : "edit")) return
-    setPanel(null)
+  async function commit(operation: FamilyOperation, key?: string, receipt?: string) {
+    const own = !account.admin
+    const next = key ? await execute({ operation, own, receipt }) : await save(operation)
+    if (!next) return
+    setPanel(own ? "profile" : null)
     setRoute(undefined)
     if (key) {
       setPicked(key)
       if (!list && panel !== "edit") branches.locate(key, [key], next)
     }
-    toast.success("Perubahan tersimpan")
+    toast.success(own ? "Profil Anda tersimpan" : "Perubahan tersimpan")
   }
   async function download(type: "image" | "backup" | "pdf") {
     try {
@@ -106,7 +115,9 @@ function Workspace({ account, id, initial, focus, initialDay }: Props) {
     catch { toast.error("Ekspor gagal. Coba lagi atau tampilkan lebih sedikit generasi.") }
   }
   return <main className="workspace">
-    <Header {...{ tree, account, mine, list, show, go, download }} birthdayCount={events.count} />
+    <Header {...{ tree, account, mine, list, show, go, download }} birthdayCount={events.count}
+      sync={status === "offline" ? "Tidak ada koneksi" : status === "fallback" ? "Sinkronisasi otomatis setiap 60 detik"
+        : status === "reconnecting" ? "Menyambungkan kembali…" : ""} />
     <section className="stage" aria-label="Silsilah keluarga">
       <Views {...{ list, depth, levels }} change={next => {
         if (next && !list) setDirectory({ missing: "", key: 0 })
@@ -125,7 +136,7 @@ function Workspace({ account, id, initial, focus, initialDay }: Props) {
         {redo && <Button variant="outline" onClick={redo}>Ulangi</Button>}
       </Empty> : <>
         <div className="map-wrap" hidden={list} inert={list}>
-          <Canvas {...{ plan, depth, open, undo, redo, pending, folded, fold }} tree={branches.visible}
+          <Canvas {...{ plan, depth, open, dragState: drag, undo, redo, pending, folded, fold }} tree={branches.visible}
             admin={account.admin && !branch} save={branch ? undefined : save}
             path={route?.ids ?? noPath} mine={mine?.id} selected={selected}
             focus={target.id} focusTick={target.tick} viewport={target.viewport} active={!list} />
@@ -137,35 +148,41 @@ function Workspace({ account, id, initial, focus, initialDay }: Props) {
     <Dialog open={!!panel} onOpenChange={v => { if (!v) setPanel(null) }}>
       {panel && <DialogContent ref={dialog} initialFocus={dialog} className={["profile","add","edit","access"].includes(panel) ? "drawer" : panel === "stats" ? "popup family-stats" : "popup"}>
         {panel !== "profile" && <DialogTitle className={panel === "stats" ? "sr-only" : undefined}>{panel === "edit" && !account.admin ? "Edit profil saya" : titles[panel]}</DialogTitle>}
+        {panel === "profile" && !person && <DialogTitle>Anggota sudah dihapus</DialogTitle>}
         {panel === "profile" && person && <Profile key={person.id} {...{ tree, person, go, commit }}
           mine={mine} showRoute={showRoute} branches={branches.index} chooseBranch={chooseBranch}
           pickBranch={() => { setAnchor(person.id); setPanel("branches") }}
           access={account.admin && person.id !== mine?.id && !person.deceased ? () => { setAnchor(person.id); setPanel("access") } : undefined}
           locate={list ? () => { setPanel(null); setRoute(undefined); locate(person.id) } : undefined}
-          admin={account.admin} edit={canEdit ? () => show("edit") : undefined}
+          admin={account.admin} edit={canEdit ? () => edit(person.id) : undefined}
           add={() => { setPanel("add"); setAnchor(person.id) }} />}
         {panel === "add" && account.admin && <MemberForm {...{ tree, id, commit, anchor, open }} />}
-        {panel === "edit" && person && canEdit && <MemberForm key={person.id} {...{ tree, id, commit }} editing={person}
-          saveOwn={account.admin ? undefined : async (person, file) => {
-            await saveProfile({ person, file })
-            setPanel("profile")
-            toast.success("Profil Anda tersimpan")
-          }} />}
+        {panel === "edit" && editing && <MemberForm key={editing.id} {...{ tree, id, commit, editing }} saveOwn={!account.admin} />}
         {panel === "branches" && <BranchPicker tree={tree} index={branches.index} current={branch?.id ?? ""}
           parent={anchor} choose={chooseBranch} />}
         {panel === "connection" && <Connection tree={tree} start={person?.id} show={showRoute} />}
         {panel === "rename" && <form onSubmit={e => {
           e.preventDefault()
-          void commit({ ...tree, title: String(new FormData(e.currentTarget).get("title")) }, "Ubah nama keluarga")
+          void commit({ type: "rename-family", before: baseline.title, after: String(new FormData(e.currentTarget).get("title")) })
         }}><FieldGroup><Field><FieldLabel htmlFor="title">Nama keluarga</FieldLabel>
-          <Input required name="title" id="title" maxLength={120} defaultValue={tree.title} /></Field>
+          <Input required name="title" id="title" maxLength={120} defaultValue={baseline.title} /></Field>
           <Button type="submit" disabled={pending}>Simpan</Button></FieldGroup></form>}
         {panel === "history" && <History id={id} />}
         {panel === "access" && account.admin && <Access account={account} people={tree.people} initial={anchor} />}
         {panel === "email" && <EmailForm current={account.email} />}
         {panel === "stats" && <Stats {...{ tree, mine, events, open }} levels={Math.max(0, ...fullPlan.units.map(u => u.depth + 1))}
           filter={account.admin ? incomplete : undefined} />}
-        {panel === "restore" && <Restore id={id} commit={commit} />}
+        {panel === "restore" && <Restore id={id} commit={async tree => {
+          try {
+            await execute({ tree, revision: baseline.revision })
+            setPanel(null)
+            setRoute(undefined)
+            toast.success("Cadangan dipulihkan")
+          } catch (error) {
+            if (error instanceof Error) toast.error(error.message)
+            setPanel(null)
+          }
+        }} />}
       </DialogContent>}
     </Dialog>
   </main>

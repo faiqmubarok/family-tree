@@ -4,7 +4,8 @@ import { getAccount } from "./auth"
 import type { Account } from "@/features/access/data/access-validation"
 
 export class RequestError extends Error {
-  constructor(message: string, readonly status = 400) { super(message) }
+  constructor(message: string, readonly status = 400,
+    readonly details: { code?: string; revision?: number; conflicts?: unknown; candidates?: unknown } = {}) { super(message) }
 }
 
 export function publicEndpoint(action: (request: Request) => Promise<unknown>) {
@@ -28,7 +29,9 @@ export function publicEndpoint(action: (request: Request) => Promise<unknown>) {
       else if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025")
         failure = new RequestError("Data sudah diubah admin lain. Muat ulang untuk melanjutkan.", 409)
       else console.error(error)
-      return Response.json({ success: false, message: failure.message }, { status: failure.status })
+      return Response.json({ success: false, message: failure.message,
+        ...([401, 403].includes(failure.status) && { code: "ACCESS_CHANGED" }), ...failure.details },
+      { status: failure.status, headers: { "Cache-Control": "private, no-store" } })
     }
   }
 }

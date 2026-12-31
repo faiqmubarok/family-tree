@@ -1,7 +1,16 @@
 import { z } from "zod"
 import { endpoint } from "@/lib/api"
 import { profileUpdateSchema } from "@/features/family/data/family-validation"
-import { updateOwnProfile } from "@/features/family/services/family-service"
+import { patchFamily, updateOwnProfile, uploadOwnPhoto } from "@/features/family/services/family-service"
+import { ownPatchSchema } from "@/features/family/data/operation-validation"
+
+export const PATCH = endpoint(false, async (request, account) => {
+  const patch = ownPatchSchema.parse(await request.json())
+  return patchFamily(account, patch, true, patch.receipt)
+})
+
+export const POST = endpoint(false, async (request, account) =>
+  uploadOwnPhoto(account, z.file().parse((await request.formData()).get("file"))))
 
 export const PUT = endpoint(false, async (request, account) => {
   const data = await request.formData()

@@ -3,7 +3,7 @@ import { test } from "node:test"
 import { db } from "../lib/db"
 import type { Account } from "../features/access/data/access-validation"
 import { profileFields, profileUpdateSchema, type Tree } from "../features/family/data/family-validation"
-import { updateOwnProfile, uploadPhoto } from "../features/family/services/family-service"
+import { patchFamily, updateOwnProfile, uploadPhoto, updateFamily } from "../features/family/services/family-service"
 import { photoError } from "../features/family/data/photo-validation"
 import { bounds, clampCrop } from "../features/family/services/photo-crop"
 import { example } from "./example"
@@ -78,7 +78,21 @@ test("Edit profil hanya mengubah anggota yang masuk dan memeriksa ulang akses se
   await assert.rejects(updateOwnProfile(viewer, { ...update, personId: "4" }), { status: 403 })
   await assert.rejects(updateOwnProfile(viewer, { ...update, revision: 6 }), { status: 409 })
   await assert.rejects(updateOwnProfile(viewer, { ...update, fields: { ...fields, phone: "123" } }), { status: 422 })
+  const patch = { id: "family", revision: 4, operation: { type: "update-person", personId: "3",
+    changes: { city: { before: mine.city, after: "Malang" } } } } as const
+  await assert.rejects(patchFamily(viewer, patch), { status: 403 })
+  await assert.rejects(patchFamily(viewer, { ...patch, operation: { ...patch.operation, personId: "4" } }, true), { status: 403 })
+  await assert.rejects(patchFamily(viewer, { ...patch, operation: { ...patch.operation,
+    changes: { deceased: { before: false, after: true } } } }, true), { status: 403 })
+  await assert.rejects(patchFamily(viewer, { ...patch, operation: { ...patch.operation,
+    changes: { photo: { before: mine.photo, after: crypto.randomUUID() } } } }, true), { status: 403 })
+  await patchFamily(viewer, patch, true)
+  assert.deepEqual(writes[2].people[2], { ...mine, city: "Malang" })
+  const owner = { ...viewer, role: "OWNER", admin: true, local: true } as const
+  await assert.rejects(updateFamily(owner, { id: "family", revision: 6, tree: example, summary: "Uji" }, true),
+    { status: 409, details: { code: "REVISION_CONFLICT", revision: 7 } })
   active = false
   await assert.rejects(updateOwnProfile(viewer, update), { status: 403 })
-  assert.equal(writes.length, 2)
+  await assert.rejects(patchFamily(viewer, patch, true), { status: 403 })
+  assert.equal(writes.length, 3)
 })

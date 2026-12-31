@@ -9,6 +9,12 @@ export const updateEmail = (email: string) => request("auth/email", { email })
 export async function signOut() {
   try {
     await request("auth/logout", {})
+    window.dispatchEvent(new Event("akar-logout"))
+    if (typeof BroadcastChannel !== "undefined") {
+      const tabs = new BroadcastChannel("akar-session")
+      tabs.postMessage("logout")
+      tabs.close()
+    }
     window.location.replace("/")
   } catch {
     toast.error("Gagal keluar. Coba lagi.")

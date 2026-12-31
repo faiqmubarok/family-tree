@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto"
 import { RequestError } from "@/lib/api"
+import { accountSession } from "@/lib/auth"
 import { siteUrl, authReady } from "@/lib/supabase"
 import { treeSchema } from "@/features/family/data/family-validation"
 import type { AccessAction, AccessEntry, AccessResult, Account } from "../data/access-validation"
@@ -11,8 +12,10 @@ export const inviteDuration = 48 * 60 * 60 * 1000
 
 export async function checkActor(store: AccessStore, actor: Account) {
   if (actor.local) return
-  const member = await store.byPerson(actor.personId)
-  if (member?.role !== actor.role || member.email !== actor.email || !member.authId)
+  const user = accountSession(actor)
+  const member = user ? (await store.session(user.sessionId))?.member : await store.byPerson(actor.personId)
+  if (member?.role !== actor.role || member.email !== actor.email || !member.authId ||
+    (user && (member.authId !== user.authId || member.personId !== actor.personId)))
     throw new RequestError("Akses Anda telah berubah. Muat ulang halaman.", 403)
 }
 

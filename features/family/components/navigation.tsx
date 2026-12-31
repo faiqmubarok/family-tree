@@ -77,11 +77,12 @@ function MemberSearch({ people, go }: { people: Person[]; go: (id: string) => vo
 }
 
 type HeaderProps = {
+  sync: string
   tree: Tree; account: Account; mine?: Person; list: boolean; birthdayCount: number
   show: (panel: Panel) => void; go: (id: string) => void; download: (type: "image" | "backup" | "pdf") => void
 }
 
-export function Header({ tree, account, mine, show, go, download, list, birthdayCount }: HeaderProps) {
+export function Header({ tree, account, mine, show, go, download, list, birthdayCount, sync }: HeaderProps) {
   const { resolvedTheme, setTheme } = useTheme()
   const owner = account.role === "OWNER"
   const dark = resolvedTheme === "dark"
@@ -92,9 +93,12 @@ export function Header({ tree, account, mine, show, go, download, list, birthday
     <Brand responsive />
     <Separator orientation="vertical" />
     <Menu>
-      <Trigger className="family-menu"><span className="truncate">{tree.title}</span>{count}<ChevronDown /></Trigger>
+      <Trigger className="family-menu"><span className="truncate">{tree.title}</span>{count}
+        {sync && <span role="status" title={sync} className="size-2 shrink-0 rounded-full bg-muted-foreground">
+          <span className="sr-only">{sync}</span></span>}<ChevronDown /></Trigger>
       <Content align="start">
         <Group><Label>Pohon keluarga</Label>
+          {sync && <Label>{sync}</Label>}
           <Item onClick={() => show("stats")}><CalendarDays />Ulang tahun & statistik{count}</Item>
           {account.admin && <><Item className="mobile-export" disabled={list || !tree.people.length} onClick={() => download("image")}><FileImage />Simpan PNG</Item>
           <Item className="mobile-export" disabled={list || !tree.people.length} onClick={() => download("pdf")}><Printer />Cetak / PDF</Item></>}

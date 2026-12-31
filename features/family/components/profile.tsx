@@ -1,3 +1,4 @@
+import type { FamilyOperation } from "../data/operation-validation";
 import { useMemo, useState } from "react";
 import {
   ChevronRight,
@@ -97,9 +98,9 @@ export default function Profile({
   mine?: Person;
   showRoute: (ids: string[], title: string) => void;
   go: (id: string) => void;
-  commit: (tree: Tree, summary: string) => Promise<void>;
+  commit: (operation: FamilyOperation) => Promise<void>;
 }) {
-  const [confirm, setConfirm] = useState("");
+  const [confirm, setConfirm] = useState<FamilyOperation>();
   const choices = [...branches.choices.values()].filter((c) =>
     c.roots.includes(p.id),
   );
@@ -111,7 +112,8 @@ export default function Profile({
   const relatives = tree.relations.filter(
     (r) => r.from === p.id || r.to === p.id,
   );
-  const remove = confirm === p.id;
+  const remove = confirm?.type === "delete-person";
+  const relativeId = confirm?.type === "unlink-relation" ? other(confirm.relations[0], p.id) : "";
   const dates = years(p);
   const whatsapp = whatsappLink(p);
   async function copyLink() {
@@ -161,7 +163,7 @@ export default function Profile({
               <>
                 <Divider />
                 <Group>
-                  <Item variant="destructive" onClick={() => setConfirm(p.id)}>
+                  <Item variant="destructive" onClick={() => setConfirm({ type: "delete-person", person: p, relations: relatives })}>
                     <Trash2 />
                     Hapus anggota
                   </Item>
@@ -264,7 +266,7 @@ export default function Profile({
                       size="icon"
                       aria-label={`Lepas hubungan dengan ${relative.name}`}
                       title="Lepas hubungan"
-                      onClick={() => setConfirm(relative.id)}
+                      onClick={() => setConfirm({ type: "unlink-relation", relations: relatives.filter(r => other(r, p.id) === relative.id) })}
                     >
                       <Unlink />
                     </Button>
@@ -279,7 +281,7 @@ export default function Profile({
         <Dialog
           open={!!confirm}
           onOpenChange={(open) => {
-            if (!open) setConfirm("");
+            if (!open) setConfirm(undefined);
           }}
         >
           {confirm && (
@@ -290,29 +292,16 @@ export default function Profile({
               <p>
                 {remove
                   ? `${p.name} beserta semua hubungannya akan dihapus.`
-                  : `Hubungan ${p.name} dengan ${tree.people.find((a) => a.id === confirm)?.name} akan dilepas.`}
+                  : `Hubungan ${p.name} dengan ${tree.people.find((a) => a.id === relativeId)?.name} akan dilepas.`}
               </p>
               <div className="row justify-end">
-                <Button variant="outline" onClick={() => setConfirm("")}>
+                <Button variant="outline" onClick={() => setConfirm(undefined)}>
                   Batal
                 </Button>
                 <Button
                   variant="destructive"
                   onClick={() =>
-                    commit(
-                      {
-                        ...tree,
-                        people: tree.people.filter(
-                          (a) => !remove || a.id !== p.id,
-                        ),
-                        relations: tree.relations.filter(
-                          (r) =>
-                            !relatives.includes(r) ||
-                            (!remove && other(r, p.id) !== confirm),
-                        ),
-                      },
-                      remove ? "Hapus anggota" : "Lepas hubungan",
-                    )
+                    void commit(confirm).finally(() => setConfirm(undefined))
                   }
                 >
                   {remove ? "Hapus" : "Lepas"}

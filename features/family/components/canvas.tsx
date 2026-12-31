@@ -1,4 +1,5 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
+import type { FamilyOperation } from "../data/operation-validation"
+import { memo, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import {
   Background, BackgroundVariant, MiniMap, ReactFlow, useReactFlow, ViewportPortal,
   type Node, type NodeProps, type ReactFlowInstance, type Viewport,
@@ -33,7 +34,8 @@ type Props = {
   focus?: string; focusTick: number; selected?: string; active: boolean
   open: (id: string) => void; viewport?: Viewport
   folded: Set<string>; fold: (next: Set<string>, expand?: boolean) => void
-  save?: (tree: Tree, summary: string) => Promise<boolean>
+  save?: (operation: FamilyOperation) => Promise<Tree | false>
+  dragState: (active: boolean) => void
   undo?: () => void; redo?: () => void; pending: boolean
 }
 
@@ -62,7 +64,7 @@ function smallScreen(listener: () => void) {
 }
 
 export default memo(function Canvas({ tree, admin, plan, mine, selected, path, depth, focus, focusTick, open,
-  save, undo, redo, pending, folded, fold, active, viewport }: Props) {
+  save, dragState, undo, redo, pending, folded, fold, active, viewport }: Props) {
   const flow = useReactFlow<ProfileNode>()
   const frame = useRef<HTMLDivElement>(null)
   const mobile = useSyncExternalStore(smallScreen, () => matchMedia("(max-width: 700px)").matches, () => false)
@@ -141,18 +143,19 @@ export default memo(function Canvas({ tree, admin, plan, mine, selected, path, d
     })
     return () => cancelAnimationFrame(raf)
   }, [focusTick, ready, focus, active, nodes, path, points, flow, viewport])
+  const resize = useEffectEvent((el: HTMLDivElement) => {
+    if (!el.clientWidth || !nodes.length) return
+    const viewport = viewFor(flow, nodes, el.clientWidth, el.clientHeight, true)
+    void flow.setViewport(viewport)
+    setZoom(viewport.zoom)
+  })
   useEffect(() => {
     const el = frame.current
     if (!active || !ready || !el || moved) return
-    const observer = new ResizeObserver(() => {
-      if (!el.clientWidth || !nodes.length) return
-      const viewport = viewFor(flow, nodes, el.clientWidth, el.clientHeight, true)
-      void flow.setViewport(viewport)
-      setZoom(viewport.zoom)
-    })
+    const observer = new ResizeObserver(() => resize(el))
     observer.observe(el)
     return () => observer.disconnect()
-  }, [active, flow, moved, nodes, ready])
+  }, [active, moved, ready, depth, folded, focusTick])
   const toggle = useCallback((id: string) => {
     const unit = plan.groups.get(id)!
     const next = new Set(folded)
@@ -168,13 +171,13 @@ export default memo(function Canvas({ tree, admin, plan, mine, selected, path, d
   function move(id: string, position: Point) {
     if (!save) return
     setMoved(true)
-    void save({ ...tree, people: tree.people.map(p => p.id === id ? { ...p, position } : p) },
-      "Ubah posisi kartu").finally(() => setDrag(undefined))
+    const before = tree.people.find(p => p.id === id)?.position ?? null
+    void save({ type: "move-person", personId: id, before, after: position }).finally(() => setDrag(undefined))
   }
   async function reset() {
     if (!save) return
-    const people = tree.people.map(p => ({ ...p, position: undefined }))
-    if (tree.people.some(p => p.position) && !await save({ ...tree, people }, "Rapikan silsilah")) return
+    const moves = tree.people.flatMap(p => p.position ? [{ personId: p.id, before: p.position, after: null }] : [])
+    if (moves.length && !await save({ type: "reset-layout", moves })) return
     fold(new Set(), true)
     setMoved(false)
     toast.success("Silsilah dirapikan")
@@ -188,9 +191,9 @@ export default memo(function Canvas({ tree, admin, plan, mine, selected, path, d
       onMoveStart={e => { if (e) setMoved(true) }}
       onMove={(_, vp) => setZoom(vp.zoom)}
       onNodeClick={(_, n) => open(n.id)}
-      onNodeDragStart={() => setMoved(true)}
+      onNodeDragStart={() => { dragState(true); setMoved(true) }}
       onNodeDrag={(_, n) => setDrag({ id: n.id, position: n.position })}
-      onNodeDragStop={(_, n) => move(n.id, n.position)}
+      onNodeDragStop={(_, n) => { dragState(false); move(n.id, n.position) }}
       onKeyDown={e => {
         const id = (e.target as HTMLElement).closest(".react-flow__node")?.getAttribute("data-id")
         if (!id) return

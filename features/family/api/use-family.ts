@@ -1,20 +1,13 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useCallback, useState } from "react"
+import { useCallback, useMemo, useRef, useState } from "react"
+import { useFamilyRealtime } from "./use-family-realtime"
 import { toast } from "sonner"
-import { profileFields, treeSchema, type FamilyId, type Person, type ProfileUpdate, type Snapshot, type Tree, type Update } from "../data/family-validation"
+import { type FamilyId, type Snapshot, type Tree } from "../data/family-validation"
 import type { AccessAction, AccessEntry, AccessResult } from "@/features/access/data/access-validation"
 
-export async function request<T>(url: string, body?: unknown, method = "POST"): Promise<T> {
-  const file = body instanceof FormData
-  const response = await fetch(`/api/${url}`, {
-    method: body ? method : "GET",
-    headers: file ? { "x-akar": "1" } : { "Content-Type": "application/json", "x-akar": "1" },
-    body: file ? body : JSON.stringify(body),
-  })
-  const result = await response.json()
-  if (!response.ok) throw new Error(result.message || "Gagal memuat data.")
-  return result.data
-}
+import type { FamilyOperation, Result } from "../data/operation-validation"
+import { ApiError, request } from "./request"
+export { request } from "./request"
 
 const keys = {
   tree: (id: FamilyId) => ["tree", id] as const,
@@ -25,60 +18,74 @@ const keys = {
 const familyOptions = (id: FamilyId) => queryOptions({
   queryKey: keys.tree(id),
   queryFn: () => request<Snapshot>(`family?id=${id}`),
-  staleTime: Infinity,
+  enabled: false, retry: false,
 })
 
+type Command = { operation: FamilyOperation; own?: boolean; receipt?: string; replay?: boolean } | { tree: Tree; revision: number }
 export function useFamily(id: FamilyId, initial: Snapshot) {
   const client = useQueryClient()
-  const { data } = useQuery({ ...familyOptions(id), initialData: initial })
-  const [past, setPast] = useState<Tree[]>([])
-  const [future, setFuture] = useState<Tree[]>([])
-  const profile = useMutation({
-    mutationFn: ({ person, file }: { person: Person; file?: File }) => {
-      const update: ProfileUpdate = {
-        personId: person.id, revision: data.revision, fields: profileFields.parse(person), removePhoto: !person.photo,
-      }
-      const body = new FormData()
-      body.set("profile", JSON.stringify(update))
-      if (file) body.set("file", file)
-      return request<Snapshot>("profile", body, "PUT")
-    },
-    onSuccess: result => {
-      client.setQueryData(keys.tree(id), result)
-      void client.invalidateQueries({ queryKey: keys.history(id) })
+  const options = useMemo(() => familyOptions(id), [id])
+  const { data } = useQuery({ ...options, initialData: initial })
+  const busy = useRef(false)
+  const dragging = useRef(false)
+  const drag = useCallback((active: boolean) => { dragging.current = active }, [])
+  const apply = useCallback(({ revision, tree }: Snapshot) => {
+    const current = client.getQueryData<Snapshot>(keys.tree(id))
+    if (current && current.revision >= revision) return
+    client.setQueryData(keys.tree(id), { revision, tree })
+    void client.invalidateQueries({ queryKey: keys.history(id) })
+    void client.invalidateQueries({ queryKey: keys.access })
+  }, [client, id])
+  const paused = useCallback(() => busy.current || dragging.current, [])
+  const { status, receive } = useFamilyRealtime(id, options.queryKey, apply, paused)
+  const { mutateAsync, isPending } = useMutation({
+    retry: false, networkMode: "always",
+    mutationFn: (command: Command) => "tree" in command
+      ? request<Result>("backup", { ...command, id, summary: "Pulihkan cadangan" }, "PUT")
+      : request<Result>(command.own ? "profile" : "family", {
+        id, revision: data.revision, operation: command.operation, receipt: command.receipt, replay: command.replay,
+      }, "PATCH"),
+    onSuccess: apply,
+    onError: error => {
+      if (error instanceof ApiError && error.details.revision) receive(error.details.revision)
     },
   })
-  const mutation = useMutation({
-    mutationFn: ({ update, restore }: { update: Update; restore: boolean }) =>
-      request<Snapshot>(restore ? "backup" : "family", update, "PUT"),
-    onSuccess: result => {
-      client.setQueryData(keys.tree(id), result)
-      void client.invalidateQueries({ queryKey: keys.history(id) })
-      void client.invalidateQueries({ queryKey: keys.access })
-    },
-  })
-  const { mutateAsync, isPending } = mutation
-  const save = useCallback(async (tree: Tree, summary: string, mode = "edit") => {
-    if (isPending) return false
-    const parsed = treeSchema.safeParse(tree)
-    if (!parsed.success) {
-      toast.error(parsed.error.issues[0].message)
-      return false
-    }
+  const [past, setPast] = useState<FamilyOperation[]>([])
+  const [future, setFuture] = useState<FamilyOperation[]>([])
+  const execute = useCallback(async (command: Command, mode: "edit" | "undo" | "redo" = "edit") => {
+    if (busy.current) throw new Error("Tunggu penyimpanan selesai.")
+    busy.current = true
     try {
-      await mutateAsync({ update: { tree: parsed.data, summary, id, revision: data.revision }, restore: mode === "restore" })
-      setPast(prev => mode === "undo" ? prev.slice(0, -1) : [...prev.slice(-29), data.tree])
-      setFuture(prev => mode === "undo" ? [...prev, data.tree] : mode === "redo" ? prev.slice(0, -1) : [])
-      return true
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Gagal menyimpan perubahan.")
+      const result = await mutateAsync(command)
+      const inverse = result.inverse
+      if ("tree" in command) {
+        setPast([])
+        setFuture([])
+      } else if (!command.own) {
+        // Setiap respons memberi arah balik yang benar-benar diterapkan, termasuk saat Redo.
+        if (mode === "undo") setPast(stack => stack.slice(0, -1))
+        else if (inverse) setPast(stack => [...stack.slice(-29), inverse])
+        if (mode === "redo") setFuture(stack => stack.slice(0, -1))
+        else if (mode === "undo" && inverse) setFuture(stack => [...stack, inverse])
+        else if (mode === "edit" && inverse) setFuture([])
+      }
+      return result.tree
+    } finally { busy.current = false }
+  }, [mutateAsync])
+  const save = useCallback(async (operation: FamilyOperation, mode: "edit" | "undo" | "redo" = "edit") => {
+    try { return await execute({ operation, replay: mode !== "edit" }, mode) }
+    catch (error) {
+      const message = error instanceof Error ? error.message : "Gagal menyimpan perubahan."
+      const prefix = mode === "undo" ? "Tidak bisa mengurungkan perubahan. "
+        : mode === "redo" ? "Tidak bisa mengulangi perubahan. " : ""
+      toast.error(prefix + message)
       return false
     }
-  }, [data, id, isPending, mutateAsync])
-  const undo = useCallback(() => save(past.at(-1)!, "Urungkan perubahan", "undo"), [past, save])
-  const redo = useCallback(() => save(future.at(-1)!, "Ulangi perubahan", "redo"), [future, save])
+  }, [execute])
+  const undo = useCallback(() => save(past.at(-1)!, "undo"), [past, save])
+  const redo = useCallback(() => save(future.at(-1)!, "redo"), [future, save])
   return {
-    tree: data.tree, save, saveProfile: profile.mutateAsync, pending: isPending || profile.isPending,
+    ...data, save, execute, drag, pending: isPending, status,
     undo: past.length ? undo : undefined,
     redo: future.length ? redo : undefined,
   }

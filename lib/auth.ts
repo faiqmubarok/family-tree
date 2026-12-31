@@ -4,6 +4,10 @@ import type { Account } from "@/features/access/data/access-validation"
 import { accessStore } from "@/features/access/services/repository"
 import { authReady, sessionClient } from "./supabase"
 
+// Ikat identitas ke objek permintaan tanpa menyertakannya dalam props React.
+const sessions = new WeakMap<Account, { sessionId: string; authId: string }>()
+export const accountSession = (account: Account) => sessions.get(account)
+
 export async function identity(readOnly = false) {
   if (!authReady) return null
   const client = await sessionClient(readOnly)
@@ -28,5 +32,7 @@ export async function getAccount(readOnly = false): Promise<Account | null> {
   const login = await store.session(user.sessionId)
   if (!login || login.member.authId !== user.authId || !login.member.email) return null
   const { personId, role, email } = login.member
-  return { personId, email, role, admin: role !== "VIEWER", local: false }
+  const account = { personId, email, role, admin: role !== "VIEWER", local: false }
+  sessions.set(account, user)
+  return account
 }
