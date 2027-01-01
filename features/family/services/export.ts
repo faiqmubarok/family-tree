@@ -1,7 +1,9 @@
-import { getNodesBounds, type Node } from "@xyflow/react"
 import { z } from "zod"
 import { storedTreeSchema, type FamilyId, type Tree } from "../data/family-validation"
 import { fetchPhoto, upload } from "../api/use-family"
+import { filename, type Options, type Progress, type Snapshot } from "./export/layout"
+import type { Sheet } from "./export/pagination"
+import { loadPhotos } from "./export/photos"
 
 async function encodePhoto(id: string, full: boolean) {
   const file = await fetchPhoto(id, full)
@@ -14,47 +16,43 @@ function decodePhoto(data: string) {
   return new File([content], "foto.webp", { type: "image/webp" })
 }
 
-function save(url: string, filename: string) {
+function save(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob)
   const a = document.createElement("a")
   a.href = url
   a.download = filename
   a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 10000)
 }
 
-export async function exportTree(tree: Tree, type: "image" | "pdf" | "backup", nodes: Node[]) {
-  if (type === "backup") {
-    const photos: Record<string, string> = {}
-    const avatars: Record<string, string> = {}
-    for (const p of tree.people) {
-      if (!p.photo || photos[p.photo]) continue
-      const [full, thumb] = await Promise.all([encodePhoto(p.photo, true), encodePhoto(p.photo, false)])
-      photos[p.photo] = full
-      if (thumb !== full) avatars[p.photo] = thumb
-    }
-    const url = URL.createObjectURL(new Blob([JSON.stringify({ tree, photos, avatars })], { type: "application/json" }))
-    save(url, `${tree.title}.json`)
-    setTimeout(() => URL.revokeObjectURL(url), 10000)
-    return
+export async function backupTree(tree: Tree) {
+  const photos: Record<string, string> = {}
+  const avatars: Record<string, string> = {}
+  for (const p of tree.people) {
+    if (!p.photo || photos[p.photo]) continue
+    const [full, thumb] = await Promise.all([encodePhoto(p.photo, true), encodePhoto(p.photo, false)])
+    photos[p.photo] = full
+    if (thumb !== full) avatars[p.photo] = thumb
   }
-  const target = document.querySelector<HTMLElement>(".react-flow__viewport")
-  if (!target || !nodes.length) throw new Error("Buka pohon terlebih dahulu.")
-  const { toPng } = await import("html-to-image")
-  const bounds = getNodesBounds(nodes)
-  const width = bounds.width + 96, height = bounds.height + 96
-  const url = await toPng(target, {
-    backgroundColor: getComputedStyle(document.body).getPropertyValue("--canvas").trim(),
-    width, height, pixelRatio: Math.min(2, 12000 / Math.max(width, height)),
-    style: { transform: `translate(${48 - bounds.x}px,${48 - bounds.y}px)` },
-    filter: el => !el.classList?.contains("fold"),
-  })
-  if (type === "image") return save(url, `${tree.title}.png`)
-  const image = new Image()
-  image.className = "print-tree"
-  image.src = url
-  await image.decode()
-  document.body.appendChild(image)
-  window.print()
-  image.remove()
+  save(new Blob([JSON.stringify({ tree, photos, avatars })], { type: "application/json" }), `${tree.title}.json`)
+}
+
+export async function exportTree(data: Snapshot, sheets: Sheet[], options: Options, progress: Progress, signal: AbortSignal, mobile: boolean) {
+  const title = `Silsilah-${filename(data.tree.title)}`
+  const photos = options.includePhotos ? await loadPhotos(data.layout, progress, signal) : new Map<string, Blob>()
+  signal.throwIfAborted()
+  progress("Menyusun dokumen…")
+  if (options.format === "png") {
+    const { renderPng } = await import("./export/png")
+    const blob = await renderPng(sheets, options, photos, progress, signal, mobile)
+    signal.throwIfAborted()
+    save(blob, `${title}.${sheets.length > 1 ? "zip" : "png"}`)
+  } else {
+    const { renderPdf } = await import("./export/pdf")
+    const blob = await renderPdf(sheets, options, photos, progress, signal)
+    signal.throwIfAborted()
+    save(blob, `${title}-${options.format === "pdf-print" ? `Cetak-${options.paperSize}` : "Digital"}.pdf`)
+  }
 }
 
 const backupSchema = z.object({

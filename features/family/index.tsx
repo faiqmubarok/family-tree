@@ -2,7 +2,8 @@
 
 import { useCallback, useDeferredValue, useMemo, useRef, useState } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { ReactFlowProvider, useReactFlow } from "@xyflow/react"
+import { ReactFlowProvider } from "@xyflow/react"
+import dynamic from "next/dynamic"
 import { Plus } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -19,7 +20,7 @@ import { useBranches } from "./hooks/use-branches"
 import { useToday } from "./hooks/use-today"
 import { agesForYear } from "./services/dates"
 import BranchPicker from "./components/branch-picker"
-import { exportTree } from "./services/export"
+import { backupTree } from "./services/export"
 import { Header, Views, type Panel } from "./components/navigation"
 import Directory from "./components/directory"
 import Profile from "./components/profile"
@@ -31,8 +32,10 @@ import { LanguageContext, LanguageSetting, useLanguage } from "./components/salu
 import Access from "@/features/access/components/access"
 import EmailForm from "@/features/access/components/email-form"
 
+const ExportDialog = dynamic(() => import("./components/export-dialog"), { loading: () => <p role="status">Menyiapkan silsilah…</p> })
 type Props = { id: FamilyId; account: Account; initial: Snapshot; focus?: string; initialDay: string }
 const titles: Record<Panel, string> = {
+  export: "Ekspor silsilah",
   language: "Preferensi sapaan",
   branches: "Fokus cabang keluarga",
   profile: "Profil anggota", add: "Tambah anggota", edit: "Edit anggota", connection: "Cari hubungan",
@@ -46,7 +49,6 @@ function Workspace({ account, id, initial, focus, initialDay }: Props) {
   const today = useToday(initialDay)
   const year = Number(today.slice(0, 4))
   const tree = useMemo(() => agesForYear(snapshot, asOfYear, year), [snapshot, asOfYear, year])
-  const { getNodes } = useReactFlow()
   const mine = tree.people.find(p => p.id === account.personId)
   const preference = useLanguage(account.personId ?? "local")
   const [picked, setPicked] = useState(focus ?? mine?.id)
@@ -111,15 +113,12 @@ function Workspace({ account, id, initial, focus, initialDay }: Props) {
     }
     toast.success(own ? "Profil Anda tersimpan" : "Perubahan tersimpan")
   }
-  async function download(type: "image" | "backup" | "pdf") {
-    try {
-      const source = type === "backup" ? (await request<Snapshot>("backup")).tree : tree
-      await exportTree(source, type, getNodes())
-    }
-    catch { toast.error("Ekspor gagal. Coba lagi atau tampilkan lebih sedikit generasi.") }
+  async function backup() {
+    try { await backupTree((await request<Snapshot>("backup")).tree) }
+    catch { toast.error("Cadangan gagal dibuat. Periksa koneksi dan coba lagi.") }
   }
   return <main className="workspace">
-    <Header {...{ tree, account, mine, list, show, go, download }}
+    <Header {...{ tree, account, mine, list, show, go, backup }}
       sync={status === "offline" ? "Tidak ada koneksi" : status === "fallback" ? "Sinkronisasi otomatis setiap 60 detik"
         : status === "reconnecting" ? "Menyambungkan kembali…" : ""} />
     <section className="stage" aria-label="Silsilah keluarga">
@@ -153,6 +152,7 @@ function Workspace({ account, id, initial, focus, initialDay }: Props) {
     <Dialog open={!!panel} onOpenChange={v => { if (!v) setPanel(null) }}>
       {panel && <DialogContent ref={dialog} initialFocus={dialog} className={["profile","add","edit","access"].includes(panel) ? "drawer" : "popup"}>
         {panel !== "profile" && <DialogTitle>{panel === "edit" && !account.admin ? "Edit profil saya" : titles[panel]}</DialogTitle>}
+        {panel === "export" && account.admin && <ExportDialog tree={tree} close={() => setPanel(null)} />}
         {panel === "profile" && !person && <DialogTitle>Anggota sudah dihapus</DialogTitle>}
         {panel === "profile" && person && <Profile key={person.id} {...{ tree, person, go, commit }}
           mine={mine} showRoute={showRoute} branches={branches.index} chooseBranch={chooseBranch}

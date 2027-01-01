@@ -3,8 +3,8 @@ import { useTheme } from "next-themes"
 import { signOut } from "@/features/access/api/auth"
 import { Brand } from "@/components/brand"
 import {
-  ArrowLeft, ChartColumn, Check, ChevronDown, DatabaseBackup, Download, FileImage, FileUp, GitBranch, History,
-  Layers, List, LogOut, Moon, Network, Pencil, Plus, Printer, Route, Search, Shield, Sun,
+  ArrowLeft, ChartColumn, Check, ChevronDown, DatabaseBackup, Download, FileUp, GitBranch, History,
+  Layers, List, LogOut, Moon, Network, Pencil, Plus, Route, Search, Shield, Sun,
   UserRound, Mail, X, Languages,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -21,7 +21,7 @@ import { Portrait } from "./portrait"
 import type { Person, Tree } from "../data/family-validation"
 import { roleLabels, type Account } from "@/features/access/data/access-validation"
 
-export type Panel = "profile" | "add" | "edit" | "connection" | "rename" | "history" | "access" | "stats" | "restore" | "email" | "branches" | "language"
+export type Panel = "profile" | "add" | "edit" | "connection" | "rename" | "history" | "access" | "stats" | "restore" | "email" | "branches" | "language" | "export"
 
 function MemberSearch({ people, go }: { people: Person[]; go: (id: string) => void }) {
   const ref = useRef<HTMLInputElement>(null)
@@ -80,10 +80,10 @@ function MemberSearch({ people, go }: { people: Person[]; go: (id: string) => vo
 type HeaderProps = {
   sync: string
   tree: Tree; account: Account; mine?: Person; list: boolean
-  show: (panel: Panel) => void; go: (id: string) => void; download: (type: "image" | "backup" | "pdf") => void
+  show: (panel: Panel) => void; go: (id: string) => void; backup: () => void
 }
 
-export function Header({ tree, account, mine, show, go, download, list, sync }: HeaderProps) {
+export function Header({ tree, account, mine, show, go, backup, list, sync }: HeaderProps) {
   const { resolvedTheme, setTheme } = useTheme()
   const owner = account.role === "OWNER"
   const dark = resolvedTheme === "dark"
@@ -98,9 +98,8 @@ export function Header({ tree, account, mine, show, go, download, list, sync }: 
         <Group><Label>Pohon keluarga</Label>
           {sync && <Label>{sync}</Label>}
           <Item onClick={() => show("stats")}><ChartColumn />Statistik keluarga</Item>
-          {account.admin && <><Item className="mobile-export" disabled={list || !tree.people.length} onClick={() => download("image")}><FileImage />Simpan PNG</Item>
-          <Item className="mobile-export" disabled={list || !tree.people.length} onClick={() => download("pdf")}><Printer />Cetak / PDF</Item></>}
-          {owner && <><Item className="mobile-export" onClick={() => download("backup")}><DatabaseBackup />Cadangkan data</Item>
+          {account.admin && <Item className="mobile-export" disabled={list || !tree.people.length} onClick={() => show("export")}><Download />Ekspor silsilah</Item>}
+          {owner && <><Item className="mobile-export" onClick={backup}><DatabaseBackup />Cadangkan data</Item>
             <Item className="mobile-export" onClick={() => show("restore")}><FileUp />Pulihkan cadangan</Item></>}
           {owner && <Item onClick={() => show("rename")}><Pencil />Ubah nama keluarga</Item>}
         </Group>
@@ -113,9 +112,8 @@ export function Header({ tree, account, mine, show, go, download, list, sync }: 
           <Download data-icon="inline-start" /><span>Ekspor</span>
         </Trigger>
         <Content align="end"><Group>
-          <Item disabled={list || !tree.people.length} onClick={() => download("image")}><FileImage />Simpan PNG</Item>
-          <Item disabled={list || !tree.people.length} onClick={() => download("pdf")}><Printer />Cetak / PDF</Item>
-          {owner && <><Divider /><Item onClick={() => download("backup")}><DatabaseBackup />Cadangkan data</Item>
+          <Item disabled={list || !tree.people.length} onClick={() => show("export")}><Download />Ekspor silsilah</Item>
+          {owner && <><Divider /><Item onClick={backup}><DatabaseBackup />Cadangkan data</Item>
             <Item onClick={() => show("restore")}><FileUp />Pulihkan cadangan</Item></>}
         </Group></Content>
       </Menu>}

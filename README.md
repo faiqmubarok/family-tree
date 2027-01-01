@@ -122,8 +122,18 @@ tanpa Supabase.
   kemudian jalur lain yang tercatat. Profil kerabat otomatis menunjukkan
   hubungan dengan Anda jika akun terhubung ke profil. **Lihat hubungan** akan
   keluar dari fokus cabang bila jalur melewati anggota di luar cabang.
-- **Ekspor**: PNG dan cetak/PDF mengikuti pohon yang ditampilkan. Di HP,
-  buka menu nama keluarga. Cadangan JSON khusus pemilik mencakup seluruh pohon aktif
+- **Ekspor → Ekspor silsilah** (admin): di HP buka menu nama keluarga.
+  **Tampilan saat ini** mengikuti cabang, generasi, dan lipatan, termasuk kartu
+  di luar layar. **Seluruh keluarga** mengabaikan filter. Foto dan usia opsional.
+  Pratinjau memakai inisial. Berkas dibuat di browser.
+  - **PDF Digital**: satu halaman mengikuti ukuran pohon. Perbesar untuk
+    membaca nama dan garis vektor. Teks bisa dicari; nama yang sangat panjang
+    bisa disingkat, karakter di luar font Plus Jakarta Sans diganti `?`.
+  - **PDF Cetak**: A4/A3 mendatar. Jika diperlukan, dokumen memuat peta,
+    indeks, dan halaman detail yang ditata ulang dengan rujukan antarcabang.
+  - **Gambar PNG HD**: 2× atau 3×. Jika melebihi batas ukuran, unduh ZIP
+    berisi peta ringkas dengan inisial dan gambar detail sesuai skala pilihan.
+- **Cadangan JSON** khusus pemilik mencakup seluruh pohon aktif
   dan foto unggahan, tanpa akun atau riwayat. Pemulihan mengganti pohon aktif.
   Cadangan memuat data pribadi; simpan di tempat privat.
 - **Menu akun → Profil saya → Edit profil saya**: anggota yang sudah masuk
@@ -208,6 +218,13 @@ anggota bukan jumlah tab bersamaan. Pantau pemakaian; satu tab fallback aktif
 memerlukan sekitar 60 pemeriksaan per jam. Lihat juga [Broadcast](https://supabase.com/docs/guides/realtime/broadcast),
 [otorisasi](https://supabase.com/docs/guides/realtime/authorization), dan
 [kunci JWT](https://supabase.com/docs/guides/auth/signing-keys).
+
+### Uji ekspor lokal
+
+`npm test` mencakup tata letak, pembagian halaman, dan pembuatan PDF. Setelah
+`npm run build`, jalankan `npx tsx tests/export.browser.ts` dengan Chromium
+Playwright tersedia untuk menguji unduhan dialog menggunakan data fiktif tanpa
+koneksi database. Atur `EXPORT_TEST_DIR` ke direktori lokal untuk menyimpan contoh hasil.
 
 ### Uji kolaborasi lokal
 
